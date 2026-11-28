@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../data/journey.dart';
 import '../data/week_score.dart';
 import '../models/journey_week.dart';
 import 'common.dart';
@@ -121,7 +122,17 @@ class WeekCheckCard extends StatelessWidget {
     final now = DateTime.now();
     final held = heldFor(store, week);
     if (held.sunday == null) {
-      if (!canCheck(week, now)) return const SizedBox.shrink();
+      if (!canCheck(week, now, store)) {
+        // Taken again next week: the check moves to the end of that week.
+        if (canCheck(week, now) && repeatsNext(store, week)) {
+          return Padding(
+            padding: const EdgeInsets.fromLTRB(4, 8, 4, 0),
+            child: Text('These words come again next week, so the week check moves to the end of that week.',
+                style: theme.textTheme.bodySmall),
+          );
+        }
+        return const SizedBox.shrink();
+      }
       return _card(context, [
         Text('Week check · ${held.kinds.length} words', style: theme.textTheme.titleMedium),
         const SizedBox(height: 4),
@@ -129,7 +140,11 @@ class WeekCheckCard extends StatelessWidget {
         const SizedBox(height: 8),
         FilledButton(onPressed: () => runCheck(context, week), child: const Text('Start check')),
         const SizedBox(height: 4),
-        Text('Gives this week\'s score. Skip it and the week just has no score.', style: theme.textTheme.bodySmall),
+        Text(
+            week.isRepeat
+                ? 'Gives one score for both weeks with these words. Skip it and they just have no score.'
+                : 'Gives this week\'s score. Skip it and the week just has no score.',
+            style: theme.textTheme.bodySmall),
       ], highlight: true);
     }
     final score = WeekScore(week, held);
@@ -233,7 +248,7 @@ class WeekScoreScreen extends StatelessWidget {
                 Text('Week of ${_date(w.start)}', style: Theme.of(context).textTheme.bodySmall),
                 WeekCheckCard(week: w),
                 CheckBackCard(week: w),
-                if (w.held?.sunday == null && w.held?.back == null && !canCheck(w, DateTime.now()) &&
+                if (w.held?.sunday == null && w.held?.back == null && !canCheck(w, DateTime.now(), store) &&
                     !canCheckBack(store, w, DateTime.now()))
                   const Padding(padding: EdgeInsets.only(top: 16), child: Text('No checks for this week.')),
               ],
@@ -285,7 +300,9 @@ class StickCard extends StatelessWidget {
                   child: Padding(
                     padding: const EdgeInsets.symmetric(vertical: 5),
                     child: Row(children: [
-                      Expanded(child: Text(s.week.title, overflow: TextOverflow.ellipsis)),
+                      Expanded(
+                          child: Text(s.week.isRepeat ? '${s.week.title} · 2 weeks' : s.week.title,
+                              overflow: TextOverflow.ellipsis)),
                       Text(
                         [
                           s.first?.toString() ?? '–',

@@ -53,7 +53,7 @@ class NextWeekPanel extends StatelessWidget {
     final lib = scope.library;
     final theme = Theme.of(context);
     if (!store.adaptOn || week.isReview) return const SizedBox.shrink();
-    final adapt = finished ? store.weekAt(DateTime.now())?.adapt : adaptFor(store, nextStart);
+    final adapt = finished ? store.weekAt(DateTime.now())?.adapt : adaptFor(store, nextStart, repeat: repeatsNext(store, week));
     final check = checkWeek(store, week, nextStart);
     final base = week.adapt?.pace ?? store.journeyPace;
     Future<void> changed() => replanNext(lib, store);

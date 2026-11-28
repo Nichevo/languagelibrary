@@ -136,6 +136,8 @@ class WeekCard extends StatelessWidget {
       for (final w in checkBacksDue(store, now))
         _Banner(Icons.replay, 'Check-back ready: ${w.title}',
             () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => WeekScoreScreen(week: w)))),
+      if (store.weekAt(now) case final w? when needsCatchUp(store, w, now)) CatchUpNote(week: w),
+      const LighterWeeksCard(),
     ];
     if (week == null) {
       return Column(children: [
@@ -161,6 +163,7 @@ class WeekCard extends StatelessWidget {
     final found = foundBetween(lib, store, week.start, now.add(const Duration(minutes: 1)), except: week.words.toSet());
     final goal = store.dailyGoal;
     final perDay = lastDays(store.reviews, now, days: day + 1);
+    final missed = week.isReview ? const <int>[] : missedDays(store, week, now);
     return Column(
       children: [
         ...banners,
@@ -200,11 +203,13 @@ class WeekCard extends StatelessWidget {
                           child: Column(
                             children: [
                               Icon(
-                                i < day
+                                week.caughtUp.contains(i)
+                                    ? Icons.contrast
+                                    : i < day
                                     ? (perDay[i].$2 >= goal ? Icons.circle : (perDay[i].$2 > 0 ? Icons.adjust : Icons.circle_outlined))
                                     : (i == day ? Icons.radio_button_checked : Icons.circle_outlined),
                                 size: 14,
-                                color: theme.colorScheme.primary,
+                                color: missed.contains(i) ? theme.colorScheme.tertiary : theme.colorScheme.primary,
                               ),
                               Text(_days[i].substring(0, 1), style: theme.textTheme.labelSmall),
                             ],
@@ -217,6 +222,13 @@ class WeekCard extends StatelessWidget {
                       ),
                     ],
                   ),
+                  if (week.caughtUp.isNotEmpty || repeatsNext(store, week))
+                    Text(
+                        [
+                          if (week.caughtUp.isNotEmpty) 'Caught up: ${week.caughtUp.map((d) => _days[d]).join(', ')}',
+                          if (repeatsNext(store, week)) 'Next week: these words again',
+                        ].join(' · '),
+                        style: theme.textTheme.labelMedium),
                   const SizedBox(height: 8),
                   Text.rich(TextSpan(children: [
                     TextSpan(text: '${_days[day]}: ', style: const TextStyle(fontWeight: FontWeight.bold)),
@@ -298,6 +310,188 @@ class WeekCard extends StatelessWidget {
   }
 }
 
+/// The choices of new words a week in Settings.
+const paceChoices = [(6, 'Light · 6'), (10, 'Gentle · 10'), (15, '15'), (20, 'Steady · 20'), (30, 'Keen · 30')];
+
+/// Opens the quick catch-up for [week] (see `catchUpSteps`).
+void openCatchUp(BuildContext context, JourneyWeek week) {
+  final store = AppScope.of(context).store;
+  final now = DateTime.now();
+  final steps = catchUpSteps(store, week, now);
+  final meet = steps.where((s) => s.kind == StepKind.meet).firstOrNull;
+  // Met words are starred, so their cards come back for review.
+  if (meet != null) store.starAll(meet.ids);
+  Navigator.of(context).push(MaterialPageRoute(
+      builder: (_) => WeekDayScreen(
+            week: week,
+            day: catchUpDay,
+            steps: steps,
+            title: 'Catch-up',
+            onAllDone: () => finishCatchUp(store, week, DateTime.now()),
+          )));
+}
+
+/// Marks the days [week] missed as made up, once today's catch-up is done.
+Future<void> finishCatchUp(UserStore store, JourneyWeek week, DateTime now) async {
+  final steps = catchUpSteps(store, week, now);
+  if (nextStepIndex(store, week, catchUpDay, steps, now) != null) return;
+  final missed = missedDays(store, week, now);
+  if (missed.isNotEmpty) await store.setCaughtUp(week.start, missed);
+}
+
+/// Picks [week]'s words again for next week, or takes that back.
+Future<void> toggleRepeat(BuildContext context, JourneyWeek week) async {
+  final scope = AppScope.of(context);
+  final store = scope.store;
+  if (repeatsNext(store, week)) {
+    await store.setNextWeek(null);
+    return;
+  }
+  final next = DateTime(week.start.year, week.start.month, week.start.day + 7);
+  await store.setNextWeek(repeatWeek(scope.library, store, week, next));
+  if (context.mounted) {
+    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Next week: these words again, with nothing new')));
+  }
+}
+
+/// On the Practice tab when days of this week were missed: a quick catch-up,
+/// and when a lot was missed, the choice of these words again next week.
+class CatchUpNote extends StatelessWidget {
+  const CatchUpNote({super.key, required this.week});
+  final JourneyWeek week;
+
+  @override
+  Widget build(BuildContext context) {
+    final store = AppScope.of(context).store;
+    final theme = Theme.of(context);
+    final now = DateTime.now();
+    final missed = missedDays(store, week, now);
+    final steps = catchUpSteps(store, week, now);
+    // Done today but not yet marked (left from the last step without its button).
+    if (nextStepIndex(store, week, catchUpDay, steps, now) == null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => finishCatchUp(store, week, now));
+      return const SizedBox.shrink();
+    }
+    final meet = steps.where((s) => s.kind == StepKind.meet).firstOrNull;
+    final mix = steps.firstWhere((s) => s.kind == StepKind.mixed);
+    final lot = missedALot(store, week, now);
+    final repeating = repeatsNext(store, week);
+    final started = steps.indexed.any((e) => stepDone(store, week, catchUpDay, e.$1, e.$2, now).isNotEmpty);
+    final what = [
+      if (meet != null) 'meet ${meet.ids.length} ${meet.ids.length == 1 ? 'word' : 'words'}',
+      'one short mix of ${mix.ids.length}',
+    ].join(', then ');
+    return Card(
+      margin: const EdgeInsets.fromLTRB(12, 12, 12, 0),
+      color: theme.colorScheme.tertiaryContainer,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 6),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(lot ? 'You missed ${missed.length} days this week' : 'You missed ${missed.map((d) => _days[d]).join(' and ')}',
+                style: theme.textTheme.titleMedium),
+            const SizedBox(height: 2),
+            Text(lot && !repeating
+                ? 'That happens. Catch up quickly ($what, about ${_minutes(steps)} minutes), '
+                    'or take these ${week.words.length} words again next week with nothing new.'
+                : 'A quick catch-up gets you back on track: $what. About ${_minutes(steps)} minutes. '
+                    'Missed skill and Sentences days are just skipped.'),
+            if (repeating)
+              Padding(
+                padding: const EdgeInsets.only(top: 4),
+                child: Text('These words come again next week.', style: theme.textTheme.bodySmall),
+              ),
+            const SizedBox(height: 8),
+            SizedBox(
+              width: double.infinity,
+              child: FilledButton(
+                onPressed: () => openCatchUp(context, week),
+                child: Text(started ? 'Carry on the catch-up' : 'Catch up'),
+              ),
+            ),
+            if (lot && !repeating)
+              SizedBox(
+                width: double.infinity,
+                child: OutlinedButton(
+                  onPressed: () => toggleRepeat(context, week),
+                  child: const Text('Repeat these words next week'),
+                ),
+              ),
+            Align(
+              alignment: Alignment.center,
+              child: TextButton(
+                onPressed: () => store.skipCatchUp(week.start, dayKey(now)),
+                child: const Text('Skip, carry on'),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// A rough time: half a minute a word met, a few seconds a question.
+  static int _minutes(List<DayStep> steps) {
+    var secs = 0;
+    for (final s in steps) {
+      secs += switch (s.kind) {
+        StepKind.meet => 30 * s.ids.length,
+        StepKind.mixed => 12 * s.ids.length,
+        _ => 0,
+      };
+    }
+    return max(2, (secs / 60).round());
+  }
+}
+
+/// Once, for a learner whose weeks have more new words than the lighter
+/// start new journeys now have: the choice to use it from next week.
+class LighterWeeksCard extends StatelessWidget {
+  const LighterWeeksCard({super.key});
+
+  @override
+  Widget build(BuildContext context) =>
+      ListenableBuilder(listenable: AppScope.of(context).store, builder: (context, _) => _build(context));
+
+  Widget _build(BuildContext context) {
+    final scope = AppScope.of(context);
+    final store = scope.store;
+    final theme = Theme.of(context);
+    final pace = store.weekAt(DateTime.now())?.adapt?.pace ?? store.journeyPace;
+    if (!store.journeyOn || store.lighterAsked || pace <= UserStore.defaultPace) return const SizedBox.shrink();
+    Future<void> answer(bool use) async {
+      await store.answerLighter(use);
+      await replanNext(scope.library, store);
+    }
+
+    return Card(
+      margin: const EdgeInsets.fromLTRB(12, 12, 12, 0),
+      color: theme.colorScheme.tertiaryContainer,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 6),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('Lighter weeks', style: theme.textTheme.titleMedium),
+            const SizedBox(height: 2),
+            Text('New weeks now start at ${UserStore.defaultPace} new words instead of 20. '
+                'Use ${UserStore.defaultPace} from next week? Weeks still go up or down a little from how each one goes.'),
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                FilledButton(onPressed: () => answer(true), child: Text('Use ${UserStore.defaultPace}')),
+                const SizedBox(width: 8),
+                TextButton(onPressed: () => answer(false), child: Text('Keep $pace')),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 class _Banner extends StatelessWidget {
   const _Banner(this.icon, this.text, this.onTap);
   final IconData icon;
@@ -332,6 +526,7 @@ class WeekScreen extends StatelessWidget {
         final perDay = lastDays(store.reviews, now, days: today + 1);
         final pattern = lib.patterns.where((p) => p.id == week.pattern).firstOrNull;
         final practised = metIn(store, week);
+        final missed = week.isReview ? const <int>[] : missedDays(store, week, now);
         Widget fact(String label, String value) => Expanded(
               child: Card(
                 margin: const EdgeInsets.all(3),
@@ -348,6 +543,11 @@ class WeekScreen extends StatelessWidget {
           appBar: AppBar(
             title: const Text('This week'),
             actions: [
+              if (!week.isReview)
+                TextButton(
+                  onPressed: () => toggleRepeat(context, week),
+                  child: Text(repeatsNext(store, week) ? 'Don\'t repeat' : 'Repeat next week'),
+                ),
               TextButton(
                 onPressed: () => showSwap(context, week),
                 child: const Text('Swap'),
@@ -393,11 +593,16 @@ class WeekScreen extends StatelessWidget {
                           final p = dayPlan(week, i, skillTitle: _skillTitle(week.skill));
                           final steps = daySteps(store, week, i, now);
                           final done = i < today && perDay[i].$2 >= store.dailyGoal;
+                          final caught = week.caughtUp.contains(i);
                           return ListTile(
                             dense: true,
                             leading: Icon(
-                              done ? Icons.check_circle : (i == today ? Icons.radio_button_checked : Icons.circle_outlined),
-                              color: theme.colorScheme.primary,
+                              caught
+                                  ? Icons.contrast
+                                  : done
+                                  ? Icons.check_circle
+                                  : (i == today ? Icons.radio_button_checked : Icons.circle_outlined),
+                              color: missed.contains(i) ? theme.colorScheme.tertiary : theme.colorScheme.primary,
                             ),
                             title: Text('${_days[i]}  ${p.title}', style: TextStyle(fontWeight: i == today ? FontWeight.bold : null)),
                             subtitle: Text(steps == null
@@ -411,8 +616,10 @@ class WeekScreen extends StatelessWidget {
                 ),
                 Padding(
                   padding: const EdgeInsets.fromLTRB(4, 4, 4, 12),
-                  child: Text('Any day can be done any time. Missed days don\'t matter: the plan just carries on. '
-                      'Words you meet are starred so their cards come back for review.', style: theme.textTheme.bodySmall),
+                  child: Text(
+                      'Any day can be done any time. Missed a day? A quick catch-up on the Practice tab makes it up, '
+                      'or take these words again next week. Words you meet are starred so their cards come back for review.',
+                      style: theme.textTheme.bodySmall),
                 ),
                 Row(
                   children: [
@@ -746,9 +953,37 @@ class RecapScreen extends StatelessWidget {
             Text(
                 finished
                     ? 'This week started with the first one below. Tap another to switch.'
-                    : 'If you don\'t pick, the first one starts on Monday.',
+                    : options.isEmpty
+                    ? ''
+                    : 'If you don\'t pick, ${options.first.title} starts on Monday.',
                 style: theme.textTheme.bodySmall),
             const SizedBox(height: 6),
+            if (!week.isReview)
+              () {
+                final chosen = finished
+                    ? (current?.isRepeat ?? false) && current!.repeatOf == week.firstStart
+                    : repeatsNext(store, week);
+                final thin = thinWeek(store, week);
+                return Card(
+                  margin: const EdgeInsets.only(bottom: 6),
+                  shape: chosen
+                      ? RoundedRectangleBorder(
+                          side: BorderSide(color: theme.colorScheme.primary, width: 2), borderRadius: BorderRadius.circular(12))
+                      : null,
+                  child: ListTile(
+                    title: Text(week.isRepeat ? week.title : '${week.title}, again'),
+                    subtitle: Text(thin
+                        ? 'The same ${week.words.length} words, with nothing new. This week was a light one, so they get a proper go'
+                        : 'The same ${week.words.length} words, with nothing new'),
+                    trailing: thin ? const Chip(label: Text('Suggested'), visualDensity: VisualDensity.compact) : null,
+                    onTap: () async {
+                      final again = repeatWeek(lib, store, week, nextStart);
+                      finished ? await store.startWeek(again) : await store.setNextWeek(again);
+                      if (context.mounted) Navigator.pop(context);
+                    },
+                  ),
+                );
+              }(),
             for (final (i, w) in options.indexed)
               Card(
                 margin: const EdgeInsets.only(bottom: 6),
@@ -968,9 +1203,8 @@ class JourneySettings extends StatelessWidget {
             value: store.journeyPace,
             onChanged: (v) => store.setJourneyPace(v!),
             items: [
-              for (final (n, l) in const [(10, 'Gentle · 10'), (20, 'Steady · 20'), (35, 'Keen · 35')])
-                DropdownMenuItem(value: n, child: Text(l)),
-              if (![10, 20, 35].contains(store.journeyPace))
+              for (final (n, l) in paceChoices) DropdownMenuItem(value: n, child: Text(l)),
+              if (!paceChoices.any((c) => c.$1 == store.journeyPace))
                 DropdownMenuItem(value: store.journeyPace, child: Text('${store.journeyPace}')),
             ],
           ),

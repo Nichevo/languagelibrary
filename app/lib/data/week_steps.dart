@@ -300,3 +300,83 @@ List<(String, int, int)> methodResults(UserStore store, JourneyWeek week, {int a
   }
   return (right, total);
 }
+
+/// What a catch-up's steps are saved under (see [stepKey]): a day number no
+/// week day uses.
+const catchUpDay = 7;
+
+/// The most words a catch-up's quick mix takes, however much was missed.
+const catchUpWords = 8;
+
+/// Day of the week, 0 for Monday, of [now] in [week].
+int weekDayOf(JourneyWeek week, DateTime now) => (dayNumber(now) - dayNumber(week.start)).clamp(0, 6);
+
+/// Days of [week] before today (0 = Monday) with no practice at all on the
+/// week's words, leaving out days already made up with a catch-up.
+List<int> missedDays(UserStore store, JourneyWeek week, DateTime now) {
+  final today = weekDayOf(week, now);
+  if (today == 0) return const [];
+  final words = week.words.toSet();
+  final first = dayNumber(week.start);
+  final active = <int>{};
+  void add(DateTime at) {
+    final d = dayNumber(at) - first;
+    if (d >= 0 && d < today) active.add(d);
+  }
+
+  for (final r in store.reviews) {
+    if (r.id case final id? when words.contains(id)) add(r.at);
+  }
+  for (final t in store.speakTries) {
+    if (words.contains(t.id)) add(t.at);
+  }
+  return [for (var d = 0; d < today; d++) if (!active.contains(d) && !week.caughtUp.contains(d)) d];
+}
+
+/// Days whose work a catch-up makes up: the meet and practice days. A missed
+/// skill day or Sentences day is extra practice, so it is just skipped.
+bool _catchable(int day) => day == 0 || day == 1 || day == 2 || day == 4;
+
+/// Whether [week] shows the catch-up note today: a meet or practice day was
+/// missed, or three days or more were, and the learner hasn't chosen to carry
+/// on without it today. Review weeks have nothing to catch up on.
+bool needsCatchUp(UserStore store, JourneyWeek week, DateTime now) {
+  if (week.isReview || week.words.isEmpty || week.catchUpSkipped == dayKey(now)) return false;
+  final missed = missedDays(store, week, now);
+  return missed.any(_catchable) || missed.length >= 3;
+}
+
+/// Whether so much of [week] was missed that taking its words again next
+/// week is worth offering: three days or more.
+bool missedALot(UserStore store, JourneyWeek week, DateTime now) => missedDays(store, week, now).length >= 3;
+
+/// The quick catch-up for [week]: one short session however many days were
+/// missed. Meet the words whose meet day has passed and that haven't been
+/// started, then one mixed round of at most [catchUpWords] words (those just
+/// met first, then the ones missed most) with only the questions you pick an
+/// answer for, then any of the week's cards that are due.
+///
+/// Like [daySteps], what it picks depends only on what was done before today,
+/// so the steps don't change part way through.
+List<DayStep> catchUpSteps(UserStore store, JourneyWeek week, DateTime now) {
+  final today = dayOf(now);
+  final day = weekDayOf(week, now);
+  final words = week.words.toSet();
+  final started = <String>{
+    for (final r in store.reviews)
+      if (r.id case final id? when words.contains(id) && r.at.isBefore(today)) id,
+    for (final t in store.speakTries)
+      if (words.contains(t.id) && t.at.isBefore(today)) t.id,
+  };
+  final due = [
+    if (day > 0) ...dayPlan(week, 0).ids,
+    if (day > 1) ...dayPlan(week, 1).ids,
+  ];
+  final unmet = [for (final id in due) if (!started.contains(id)) id];
+  final mix = {...unmet, ...mostMissed(store, week, now, catchUpWords)}.take(catchUpWords).toList();
+  return [
+    if (unmet.isNotEmpty) DayStep(StepKind.meet, unmet),
+    DayStep(StepKind.mixed, mix),
+    DayStep(StepKind.dueCards, week.words),
+  ];
+}

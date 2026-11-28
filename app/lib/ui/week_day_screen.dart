@@ -86,10 +86,16 @@ class StepBar extends StatelessWidget implements PreferredSizeWidget {
 /// first step not done today; finishing a step goes straight on to the next.
 /// Leaving a step part way comes back here, and the day carries on from there.
 class WeekDayScreen extends StatefulWidget {
-  const WeekDayScreen({super.key, required this.week, required this.day, required this.steps});
+  const WeekDayScreen({super.key, required this.week, required this.day, required this.steps, this.title, this.onAllDone});
   final JourneyWeek week;
   final int day;
   final List<DayStep> steps;
+
+  /// The app bar's title, when it isn't a week day's (the catch-up).
+  final String? title;
+
+  /// Called when a step finishes and every step is done.
+  final VoidCallback? onAllDone;
 
   @override
   State<WeekDayScreen> createState() => _WeekDayScreenState();
@@ -219,6 +225,7 @@ class _WeekDayScreenState extends State<WeekDayScreen> {
     final finished = result == true || (step.kind == StepKind.sayIt && _complete()[i]);
     if (!finished) return;
     final next = nextStepIndex(store, widget.week, widget.day, widget.steps, DateTime.now());
+    if (next == null) widget.onAllDone?.call();
     if (next != null && next != i) _run(next);
   }
 
@@ -227,9 +234,9 @@ class _WeekDayScreenState extends State<WeekDayScreen> {
     final scope = AppScope.of(context);
     final store = scope.store;
     final theme = Theme.of(context);
-    final plan = dayPlan(widget.week, widget.day);
     return Scaffold(
-      appBar: AppBar(title: Text('${_dayNames[widget.day]}: ${plan.title}')),
+      appBar: AppBar(
+          title: Text(widget.title ?? '${_dayNames[widget.day]}: ${dayPlan(widget.week, widget.day).title}')),
       body: Readable(
         child: ListenableBuilder(
           listenable: store,

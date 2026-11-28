@@ -281,12 +281,15 @@ String leastUsedSkill(UserStore store, DateTime now) {
 
 /// The path the next week takes: the switched-on paths in turn, with a review
 /// week every [UserStore.reviewEvery] weeks.
+///
+/// A week that takes earlier words again doesn't use up a turn.
 String nextPath(UserStore store) {
-  final n = store.weeks.length + 1;
-  if (store.reviewEvery > 0 && n % store.reviewEvery == 0 && store.weeks.isNotEmpty) return 'review';
+  final weeks = store.weeks.where((w) => !w.isRepeat).toList();
+  final n = weeks.length + 1;
+  if (store.reviewEvery > 0 && n % store.reviewEvery == 0 && weeks.isNotEmpty) return 'review';
   final paths = [for (final p in pathNames.keys) if (store.journeyPaths.contains(p)) p];
   if (paths.isEmpty) return 'connections';
-  final planned = store.weeks.where((w) => !w.isReview).length;
+  final planned = weeks.where((w) => !w.isReview).length;
   return paths[planned % paths.length];
 }
 
@@ -305,7 +308,8 @@ JourneyWeek? planWeek(Library lib, UserStore store, DateTime start, String path,
 /// before last week was over gets the latest adjustments, keeping at most the
 /// new number of words.
 JourneyWeek withAdjustments(Library lib, UserStore store, JourneyWeek week) {
-  final adapt = adaptFor(store, week.start);
+  final adapt = adaptFor(store, week.start, repeat: week.isRepeat);
+  if (week.isRepeat) return withSentenceLevel(lib, store, week).copyWith(adapt: () => adapt);
   final words = adapt != null && week.words.length > adapt.pace ? week.words.sublist(0, adapt.pace) : null;
   return withSentenceLevel(lib, store, week).copyWith(adapt: () => adapt, words: words);
 }
@@ -314,9 +318,59 @@ JourneyWeek withAdjustments(Library lib, UserStore store, JourneyWeek week) {
 /// it feel?" changed how many words it gets.
 Future<void> replanNext(Library lib, UserStore store) async {
   final nw = store.nextWeek;
-  if (nw == null) return;
+  // A week of the same words again keeps its words, whatever the recap says.
+  if (nw == null || nw.isRepeat) return;
   final again = planWeek(lib, store, nw.start, nw.path, seed: nw.seed, char: nw.char);
   if (again != null) await store.setNextWeek(again);
+}
+
+/// A week starting [start] with [week]'s words again and nothing new, for
+/// when too much of [week] was missed. It keeps [week]'s path, focus and
+/// practice type, and nothing is adjusted from how [week] went (see
+/// `adaptFor`). It shares [week]'s score (see data/week_score.dart).
+JourneyWeek repeatWeek(Library lib, UserStore store, JourneyWeek week, DateTime start) {
+  final title = week.isRepeat ? week.title : '${week.title}, again';
+  final again = JourneyWeek(
+    start: start,
+    path: week.path,
+    title: title,
+    why: 'The same ${week.words.length} words again, with nothing new',
+    words: List.of(week.words),
+    skill: week.skill,
+    seed: week.seed,
+    topic: week.topic,
+    char: week.char,
+    pattern: week.pattern,
+    repeatOf: week.firstStart,
+  );
+  return withAdjustments(lib, store, again);
+}
+
+/// Whether [week]'s words are taken again in a later week, started or
+/// picked for next week.
+bool isRepeated(UserStore store, JourneyWeek week) => [...store.weeks, ?store.nextWeek]
+    .any((w) => w.isRepeat && w.repeatOf == week.firstStart && w.start.isAfter(week.start));
+
+/// Whether the week picked for next week takes [week]'s words again.
+bool repeatsNext(UserStore store, JourneyWeek week) {
+  final nw = store.nextWeek;
+  return nw != null && nw.isRepeat && nw.repeatOf == week.firstStart && nw.start.isAfter(week.start);
+}
+
+/// Whether [week] went thinly enough that taking its words again is
+/// suggested on its recap: practice on fewer than 4 days, or fewer than half
+/// its words met.
+bool thinWeek(UserStore store, JourneyWeek week) {
+  if (week.isReview || week.words.isEmpty) return false;
+  final end = DateTime(week.start.year, week.start.month, week.start.day + 7);
+  final words = week.words.toSet();
+  final days = <int>{
+    for (final r in store.reviews)
+      if (r.id case final id? when words.contains(id) && !r.at.isBefore(week.start) && r.at.isBefore(end)) dayNumber(r.at),
+    for (final t in store.speakTries)
+      if (words.contains(t.id) && !t.at.isBefore(week.start) && t.at.isBefore(end)) dayNumber(t.at),
+  };
+  return days.length < 4 || metIn(store, week).length * 2 < week.words.length;
 }
 
 /// [week] with its Sentences level worked out afresh from the week before it.
