@@ -92,7 +92,12 @@ class UserStore extends ChangeNotifier {
   final Set<String> journeyPaths = {'connections', 'topics'};
 
   /// New words a week, or where adjusting starts from when [adaptOn].
-  int journeyPace = 20;
+  int journeyPace = defaultPace;
+  static const defaultPace = 10;
+
+  /// The learner has answered the one-time offer of lighter weeks (see
+  /// `LighterWeeksCard`), or never needed it.
+  bool lighterAsked = false;
 
   /// When [journeyPace] was last chosen: adjusting starts again from it.
   DateTime? paceSetAt;
@@ -272,6 +277,7 @@ class UserStore extends ChangeNotifier {
         ..addAll(l.cast<String>());
     }
     journeyPace = j['journeyPace'] as int? ?? journeyPace;
+    lighterAsked = j['lighterAsked'] as bool? ?? false;
     paceSetAt = j['paceSetAt'] == null ? null : DateTime.fromMillisecondsSinceEpoch(j['paceSetAt'] as int);
     adaptOn = j['adaptOn'] as bool? ?? adaptOn;
     paceMin = j['paceMin'] as int? ?? paceMin;
@@ -344,6 +350,7 @@ class UserStore extends ChangeNotifier {
         'journeyPaths': (journeyPaths.toList()..sort()),
         'journeyPace': journeyPace,
         'paceSetAt': paceSetAt?.millisecondsSinceEpoch,
+        'lighterAsked': lighterAsked,
         'adaptOn': adaptOn,
         'paceMin': paceMin,
         'paceMax': paceMax,
@@ -871,6 +878,16 @@ class UserStore extends ChangeNotifier {
     return _save();
   }
 
+  /// Answers the one-time offer of lighter weeks: [use] sets [defaultPace].
+  Future<void> answerLighter(bool use) {
+    lighterAsked = true;
+    if (use) {
+      journeyPace = defaultPace;
+      paceSetAt = DateTime.now();
+    }
+    return _save();
+  }
+
   Future<void> setAdaptOn(bool v) {
     adaptOn = v;
     return _save();
@@ -902,6 +919,28 @@ class UserStore extends ChangeNotifier {
   Future<void> setHeld(DateTime start, HeldCheck held) {
     for (final w in weeks) {
       if (w.start == start) w.held = held;
+    }
+    _stamp('journey');
+    return _save();
+  }
+
+  /// Marks [days] of the week starting [start] as made up with a catch-up.
+  Future<void> setCaughtUp(DateTime start, Iterable<int> days) {
+    for (final w in weeks) {
+      if (w.start == start) {
+        w.caughtUp
+          ..addAll(days.where((d) => !w.caughtUp.contains(d)))
+          ..sort();
+      }
+    }
+    _stamp('journey');
+    return _save();
+  }
+
+  /// Hides the catch-up note of the week starting [start] for day [day].
+  Future<void> skipCatchUp(DateTime start, String day) {
+    for (final w in weeks) {
+      if (w.start == start) w.catchUpSkipped = day;
     }
     _stamp('journey');
     return _save();

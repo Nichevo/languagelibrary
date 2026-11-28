@@ -44,13 +44,15 @@ HeldCheck heldFor(UserStore store, JourneyWeek week) {
   final ids = week.words.take(checkWords).toList();
   final wanted = ids.toSet();
   final end = _plus(week.start, 6);
-  // The first answer of each kind on each word, before the week's Sunday.
+  // The first answer of each kind on each word, before the week's Sunday. A
+  // week of the same words again looks back to when they were first met.
+  final from = week.firstStart;
   final firstAt = <(String, String), DateTime>{};
   final firstRight = <(String, String), bool>{};
   for (final r in store.reviews) {
     final id = r.id;
     if (id == null || !wanted.contains(id) || !checkKinds.contains(r.method)) continue;
-    if (r.at.isBefore(week.start) || !r.at.isBefore(end)) continue;
+    if (r.at.isBefore(from) || !r.at.isBefore(end)) continue;
     final key = (id, r.method);
     if (firstAt[key] case final t? when !r.at.isBefore(t)) continue;
     firstAt[key] = r.at;
@@ -68,13 +70,31 @@ HeldCheck heldFor(UserStore store, JourneyWeek week) {
 }
 
 /// Whether [week]'s Sunday check is open and not yet taken.
-bool canCheck(JourneyWeek week, DateTime now) =>
-    !week.isReview && week.words.isNotEmpty && week.held?.sunday == null && _within(checkWindow(week), now);
+///
+/// With [store]: when a week's words are taken again the week after, the two
+/// weeks share one check, at the end of the second one. So a week that is
+/// being repeated has none of its own, and a repeat has none when the first
+/// week's check was taken before the repeat was chosen.
+bool canCheck(JourneyWeek week, DateTime now, [UserStore? store]) {
+  if (week.isReview || week.words.isEmpty || week.held?.sunday != null || !_within(checkWindow(week), now)) return false;
+  if (store == null) return true;
+  if (_repeated(store, week)) return false;
+  if (week.isRepeat) {
+    return !store.weeks.any((w) => w.firstStart == week.firstStart && w.start.isBefore(week.start) && w.held?.sunday != null);
+  }
+  return true;
+}
+
+bool _repeated(UserStore store, JourneyWeek week) => [...store.weeks, ?store.nextWeek]
+    .any((w) => w.isRepeat && w.repeatOf == week.firstStart && w.start.isAfter(week.start));
 
 /// Whether [week]'s check-back is open and not yet taken. A week with no
 /// Sunday check still gets one when its words were asked when first met.
 bool canCheckBack(UserStore store, JourneyWeek week, DateTime now) {
   if (week.isReview || week.words.isEmpty || week.held?.back != null || !_within(checkBackWindow(week), now)) return false;
+  // A week taken again shares the repeat's checks, unless its own check was
+  // taken first.
+  if (week.held?.sunday == null && _repeated(store, week)) return false;
   final h = heldFor(store, week);
   return h.sunday != null || h.first.isNotEmpty;
 }

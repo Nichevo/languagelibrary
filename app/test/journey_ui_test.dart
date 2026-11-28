@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:language_library/data/journey.dart';
 import 'package:language_library/data/user_store.dart';
 import 'package:language_library/main.dart';
+import 'package:language_library/models/journey_week.dart';
 import 'package:language_library/srs/scheduler.dart';
 import 'package:language_library/ui/entry_screen.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -123,5 +124,59 @@ void main() {
     expect(find.text('Milestone 1 reached'), findsOneWidget);
     expect(store.milestoneSeen, 1);
     expect(milestoneFor(knownWords(lib, store).length), 1);
+  });
+
+  testWidgets('missed days: a quick catch-up, repeat next week, and lighter weeks offered once', (tester) async {
+    tester.view.physicalSize = const Size(1080, 2340);
+    tester.view.devicePixelRatio = 2.75;
+    addTearDown(tester.view.reset);
+    SharedPreferences.setMockInitialValues({});
+    final store = await UserStore.open();
+    await store.setJourneyOn(true);
+    final now = DateTime.now();
+    final words = [for (final e in lib.entries.where((e) => e.hsk == 1 && !e.isSentence).take(12)) e.id];
+    // A week that started three days ago, with nothing done yet, planned at 20 words.
+    await store.startWeek(JourneyWeek(
+      start: DateTime(now.year, now.month, now.day - 3),
+      path: 'topics',
+      title: 'Food',
+      why: 'For the test',
+      words: words,
+      skill: 'order',
+      topic: 'food',
+      adapt: const WeekAdapt(pace: 20),
+    ));
+    await tester.pumpWidget(appForTest(lib, store));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Practice').last);
+    await tester.pumpAndSettle();
+
+    expect(find.text('You missed 3 days this week'), findsOneWidget);
+    expect(find.text('Lighter weeks'), findsOneWidget);
+    await tester.tap(find.text('Use 10'));
+    await tester.pumpAndSettle();
+    expect(store.lighterAsked, isTrue);
+    expect(store.journeyPace, 10);
+    expect(find.text('Lighter weeks'), findsNothing);
+
+    await tester.tap(find.text('Repeat these words next week'));
+    await tester.pumpAndSettle();
+    expect(store.nextWeek?.isRepeat, isTrue);
+    expect(store.nextWeek?.words, words);
+    expect(find.text('These words come again next week.'), findsOneWidget);
+
+    await tester.tap(find.text('Catch up'));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(find.text('Catch-up', skipOffstage: false), findsWidgets);
+    expect(find.text('Meet each word'), findsWidgets, reason: 'starts with meeting the words');
+    for (var i = 0; i < 3 && find.text('Skip, carry on').evaluate().isEmpty; i++) {
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+    }
+
+    await tester.tap(find.text('Skip, carry on'));
+    await tester.pumpAndSettle();
+    expect(find.text('You missed 3 days this week'), findsNothing);
   });
 }

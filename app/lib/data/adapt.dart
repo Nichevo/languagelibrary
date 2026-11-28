@@ -137,13 +137,21 @@ WeekCheck checkWeek(UserStore store, JourneyWeek week, DateTime next) {
 
 /// The adjustments for the week starting [start], from the week before it,
 /// or null when adjusting is switched off.
-WeekAdapt? adaptFor(UserStore store, DateTime start) {
+///
+/// A week that takes the week before's words again ([repeat]) changes
+/// nothing: the week before was mostly missed, so it says little about how
+/// learning is going. The week after it adjusts from the repeat as usual.
+WeekAdapt? adaptFor(UserStore store, DateTime start, {bool repeat = false}) {
   if (!store.adaptOn) return null;
   final prev = store.weeks.where((w) => w.start.isBefore(start)).lastOrNull;
   final reset = store.paceSetAt != null && (prev == null || store.paceSetAt!.isAfter(prev.start));
   final was = reset ? null : prev?.adapt;
   final base = (was?.pace ?? store.journeyPace).clamp(store.paceMin, store.paceMax);
   final types = {...?was?.types};
+  if (repeat) {
+    return WeekAdapt(
+        pace: base, goodRun: was?.goodRun ?? 0, types: types, notes: const ['The same words again, so nothing else changes this week']);
+  }
   if (prev == null) return WeekAdapt(pace: base);
   if (prev.keepNext && was != null) {
     return WeekAdapt(pace: was.pace, goodRun: was.goodRun, types: types, notes: const ['You kept last week\'s settings']);

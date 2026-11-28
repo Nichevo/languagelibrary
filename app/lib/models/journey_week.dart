@@ -18,7 +18,10 @@ class JourneyWeek {
     this.feel,
     this.keepNext = false,
     this.held,
-  });
+    this.repeatOf,
+    List<int>? caughtUp,
+    this.catchUpSkipped,
+  }) : caughtUp = caughtUp ?? [];
 
   /// Midnight on the Monday the week starts.
   final DateTime start;
@@ -70,7 +73,23 @@ class JourneyWeek {
   /// data/week_score.dart). Null until the first check is taken.
   HeldCheck? held;
 
+  /// For a week that takes an earlier week's words again: the start of the
+  /// first week with these words. Null for every other week.
+  final DateTime? repeatOf;
+
+  /// Days (0 = Monday) that were missed and then made up with a quick
+  /// catch-up (see `catchUpSteps` in data/week_steps.dart).
+  final List<int> caughtUp;
+
+  /// The day ('2026-11-26') the learner chose to carry on without catching up,
+  /// so the catch-up note stays away for the rest of that day.
+  String? catchUpSkipped;
+
   bool get isReview => path == 'review';
+  bool get isRepeat => repeatOf != null;
+
+  /// The first week with this week's words: [repeatOf], or this week's start.
+  DateTime get firstStart => repeatOf ?? start;
 
   JourneyWeek copyWith({DateTime? start, int? level, String? Function()? levelNote, WeekAdapt? Function()? adapt, List<String>? words}) => JourneyWeek(
         start: start ?? this.start,
@@ -89,10 +108,20 @@ class JourneyWeek {
         feel: feel,
         keepNext: keepNext,
         held: held,
+        repeatOf: repeatOf,
+        caughtUp: List.of(caughtUp),
+        catchUpSkipped: catchUpSkipped,
       );
 
+  static String _ymd(DateTime d) =>
+      '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+  static DateTime _date(String s) {
+    final d = s.split('-').map(int.parse).toList();
+    return DateTime(d[0], d[1], d[2]);
+  }
+
   Map<String, dynamic> toJson() => {
-        'start': '${start.year.toString().padLeft(4, '0')}-${start.month.toString().padLeft(2, '0')}-${start.day.toString().padLeft(2, '0')}',
+        'start': _ymd(start),
         'path': path,
         'title': title,
         'why': why,
@@ -108,12 +137,14 @@ class JourneyWeek {
         'feel': ?feel,
         if (keepNext) 'keepNext': true,
         'held': ?held?.toJson(),
+        if (repeatOf != null) 'repeatOf': _ymd(repeatOf!),
+        if (caughtUp.isNotEmpty) 'caughtUp': caughtUp,
+        'catchUpSkipped': ?catchUpSkipped,
       };
 
   factory JourneyWeek.fromJson(Map<String, dynamic> j) {
-    final d = (j['start'] as String).split('-').map(int.parse).toList();
     return JourneyWeek(
-      start: DateTime(d[0], d[1], d[2]),
+      start: _date(j['start'] as String),
       path: j['path'] as String,
       title: j['title'] as String,
       why: j['why'] as String? ?? '',
@@ -129,6 +160,9 @@ class JourneyWeek {
       feel: j['feel'] as String?,
       keepNext: j['keepNext'] as bool? ?? false,
       held: j['held'] == null ? null : HeldCheck.fromJson(j['held'] as Map<String, dynamic>),
+      repeatOf: j['repeatOf'] == null ? null : _date(j['repeatOf'] as String),
+      caughtUp: [for (final d in j['caughtUp'] as List? ?? const []) (d as num).toInt()],
+      catchUpSkipped: j['catchUpSkipped'] as String?,
     );
   }
 }
