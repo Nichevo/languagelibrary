@@ -29,8 +29,9 @@ List<PartGroup> _groups(Library lib, UserStore store, {required bool sound}) => 
     : lib.parts.meaningGroups(lib.entries, store.shows);
 
 const _sourcesNote = 'Dictionary parts are from Unicode, part meanings from CC-CEDICT, pieces from Make Me a Hanzi. '
-    '"Gives the meaning" and "gives the sound" are shown only where Make Me a Hanzi and Wiktionary agree. '
-    'Which parts get a group is ours: three characters or more, and never the one-stroke parts (一 丨 丶 丿 乙 亅).';
+    'Meaning and sound parts are shown only where Make Me a Hanzi and Wiktionary agree. '
+    'Which parts get a group is ours: three characters or more, never the one-stroke parts (一 丨 丶 丿 乙 亅), '
+    'and a sound group only holds characters that still rhyme with the sound part today (CC-CEDICT readings).';
 
 /// Learn > Character parts: parts shared by many characters, biggest first.
 class PartsView extends StatefulWidget {
@@ -80,7 +81,8 @@ class _PartsViewState extends State<PartsView> {
           padding: const EdgeInsets.fromLTRB(4, 4, 4, 8),
           child: Text(
             sound
-                ? 'One piece, one sound. These characters borrow their sound from the same piece, so knowing one helps you guess the others.'
+                ? 'One piece, one sound. Each group shares a sound part and still rhymes with it, so knowing one '
+                    'helps you guess how the others are said. The first sound and the tone can differ.'
                 : 'One part, many characters. 河 river, 海 sea and 湖 lake all have 氵, the water part. '
                     'Parts holding characters you know come first.',
             style: theme.textTheme.bodyMedium,
@@ -141,7 +143,7 @@ class CharChips extends StatelessWidget {
 String _title(Library lib, PartGroup g, {required bool sound}) {
   if (sound) {
     final r = pieceReading(lib, g.key);
-    return r.isEmpty ? 'Sound piece ${g.key}' : 'Sounds like ${g.key} $r';
+    return r.isEmpty ? 'Sound part ${g.key}' : 'Rhymes with ${g.key} $r';
   }
   final p = g.part!;
   return p.pinyin.isEmpty ? p.name : '${p.name} · ${p.pinyin}';
@@ -230,7 +232,7 @@ class PartScreen extends StatelessWidget {
               ]),
             );
         return Scaffold(
-          appBar: AppBar(title: Text(sound ? 'Sound piece $label' : '$label ${p!.name}')),
+          appBar: AppBar(title: Text(sound ? 'Sound part $label' : '$label ${p!.name}')),
           body: Readable(
             child: ListView(
               padding: const EdgeInsets.fromLTRB(16, 0, 16, 32),
@@ -249,7 +251,8 @@ class PartScreen extends StatelessWidget {
                             Text('Dictionary: ${p.meanings.join('; ')}', style: theme.textTheme.bodySmall),
                           if (p != null) Text('Kangxi radical ${p.id}.', style: theme.textTheme.bodySmall),
                           if (sound)
-                            Text('Each of these characters takes its sound from $label. The tone can differ.',
+                            Text('$label is the sound part of each of these, and they still rhyme with it. '
+                                'The first sound and the tone can differ.',
                                 style: theme.textTheme.bodySmall),
                         ],
                       ),
@@ -352,8 +355,8 @@ class PartsCard extends StatelessWidget {
                   final mg = part == null ? null : meaning['${part.id}'];
                   final sg = i.sound == null ? null : sound[i.sound];
                   final labels = [
-                    if (i.meaning != null) '${i.meaning} gives the meaning',
-                    if (i.sound != null) '${i.sound} gives the sound',
+                    if (i.meaning != null) '${i.meaning} is the meaning part',
+                    if (i.sound != null) '${i.sound} is the sound part',
                   ];
                   return Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -373,7 +376,7 @@ class PartsCard extends StatelessWidget {
                         ),
                       if (labels.isNotEmpty) Text(labels.join(', '), style: theme.textTheme.bodySmall),
                       if (sg != null)
-                        _LinkLine('Same sound piece ${i.sound}', sg.chars.where((x) => x != c).take(5).join(' '),
+                        _LinkLine('Rhymes with ${i.sound}', sg.chars.where((x) => x != c).take(5).join(' '),
                             () => open(sg.key, sound: true)),
                     ],
                   );

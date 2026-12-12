@@ -45,7 +45,7 @@ class Part {
 
 /// What one character is made of.
 class CharInfo {
-  const CharInfo({this.pieces = const [], this.part, this.form, this.meaning, this.sound});
+  const CharInfo({this.pieces = const [], this.part, this.form, this.meaning, this.sound, this.rhymes = false});
 
   /// The pieces it is drawn with, in reading order (河: 氵, 可).
   final List<String> pieces;
@@ -59,12 +59,17 @@ class CharInfo {
   /// where Make Me a Hanzi and Wiktionary agree.
   final String? meaning, sound;
 
+  /// Whether it still rhymes with its sound piece today (情 qíng, 青 qīng):
+  /// only those join the sound piece's group.
+  final bool rhymes;
+
   factory CharInfo.fromJson(Map<String, dynamic> j) => CharInfo(
         pieces: [for (final p in (j['in'] as List?) ?? const []) p as String],
         part: j['p'] as int?,
         form: j['f'] as String?,
         meaning: j['s'] as String?,
         sound: j['ph'] as String?,
+        rhymes: j['rh'] == 1,
       );
 }
 
@@ -199,12 +204,12 @@ class CharParts {
     return _grouped(by, entryFor, (k) => parts[int.parse(k)], entries);
   }
 
-  /// Sound pieces and the characters they give the sound to (青: 请 情 晴 清).
+  /// Sound pieces and the characters that still rhyme with them (青: 请 情 晴 清).
   List<PartGroup> soundGroups(List<Entry> entries, bool Function(Entry) shows) {
     final entryFor = _entries(entries, shows);
     final by = <String, List<String>>{};
     for (final c in entryFor.keys) {
-      if (chars[c]?.sound case final s?) (by[s] ??= []).add(c);
+      if (chars[c] case CharInfo(sound: final s?, rhymes: true)) (by[s] ??= []).add(c);
     }
     return _grouped(by, entryFor, (_) => null, entries);
   }

@@ -7,9 +7,10 @@ EquivalentUnifiedIdeograph), CC-CEDICT, Make Me a Hanzi decomposition, Wiktionar
 - With pieces (two or more): 1686
 - In a part group (radical is one of the pieces, not a one-stroke radical): 1677
 - Not in Make Me a Hanzi: 0 
-- Pictophonetic characters with a Wiktionary Glyph origin we could read: 941
-- Meaning piece shown (both agree): 879
-- Sound piece shown (both agree): 773
+- Pictophonetic characters with a Wiktionary Glyph origin we could read: 934
+- Meaning piece shown (both agree): 872
+- Sound piece shown (both agree): 759
+- ...of which still rhyme with it today, so they join its sound group: 535
 
 ## Parts (check the names)
 
@@ -211,6 +212,7 @@ EquivalentUnifiedIdeograph), CC-CEDICT, Make Me a Hanzi decomposition, Wiktionar
 | 偿 | sound | 尝 | 賞 |
 | 党 | meaning | 兄 | 儿黑 |
 | 养 | meaning | 儿 | 食 |
+| 冒 | sound | 冃 | 冃 |
 | 冲 | meaning | 冫 | 水行 |
 | 冷 | meaning | 冫 | 仌 |
 | 冻 | meaning | 冫 | 仌 |
@@ -254,6 +256,7 @@ EquivalentUnifiedIdeograph), CC-CEDICT, Make Me a Hanzi decomposition, Wiktionar
 | 响 | meaning | 口 | 音 |
 | 响 | sound | 向 | 鄉 |
 | 在 | meaning | 土 | - |
+| 场 | sound | 昜 | 昜 |
 | 坏 | sound | 不 | 褱 |
 | 块 | sound | 夬 | 鬼 |
 | 墙 | meaning | 土 | 嗇 |
@@ -273,6 +276,7 @@ EquivalentUnifiedIdeograph), CC-CEDICT, Make Me a Hanzi decomposition, Wiktionar
 | 巩 | meaning | 凡 | 革 |
 | 巩 | sound | 工 | 巩 |
 | 庄 | meaning | 广 | 艸 |
+| 庄 | sound | 壯 | 壯 |
 | 强 | sound | 虫 | 畺 |
 | 径 | sound | 工 | 巠 |
 | 怀 | sound | 不 | 褱 |
@@ -291,6 +295,8 @@ EquivalentUnifiedIdeograph), CC-CEDICT, Make Me a Hanzi decomposition, Wiktionar
 | 旁 | meaning | 立 | 同 |
 | 旗 | meaning | 方 | 㫃 |
 | 星 | meaning | 日 | - |
+| 权 | sound | 雚 | 雚 |
+| 标 | sound | 票 | 票 |
 | 栏 | sound | 兰 | 闌 |
 | 树 | sound | 对 | 尌 |
 | 毒 | meaning | 龶 | 屮 |
@@ -302,6 +308,7 @@ EquivalentUnifiedIdeograph), CC-CEDICT, Make Me a Hanzi decomposition, Wiktionar
 | 活 | sound | 舌 | 𠯑 |
 | 浆 | sound | 丬 | 將 |
 | 湿 | sound | 显 | 㬎 |
+| 满 | sound | 㒼 | 㒼 |
 | 滴 | sound | 啇 | 啻 |
 | 潜 | sound | 替 | 朁 |
 | 灵 | meaning | 火 | 玉 |
@@ -312,6 +319,7 @@ EquivalentUnifiedIdeograph), CC-CEDICT, Make Me a Hanzi decomposition, Wiktionar
 | 烦 | meaning | 火 | 頁 |
 | 烦 | sound | 页 | 焚 |
 | 热 | sound | 执 | 埶 |
+| 爷 | sound | 耶 | 耶 |
 | 牺 | sound | 西 | 羲 |
 | 犯 | sound | 㔾 | 𢎘 |
 | 犹 | sound | 尤 | 酋 |
@@ -323,6 +331,7 @@ EquivalentUnifiedIdeograph), CC-CEDICT, Make Me a Hanzi decomposition, Wiktionar
 | 疯 | meaning | 疒 | 病 |
 | 疾 | meaning | 疒 | - |
 | 疾 | sound | 矢 | 疒疾 |
+| 盘 | sound | 般 | 般 |
 | 省 | meaning | 目 | - |
 | 省 | sound | 少 | 生 |
 | 研 | sound | 开 | 幵 |
@@ -353,6 +362,8 @@ EquivalentUnifiedIdeograph), CC-CEDICT, Make Me a Hanzi decomposition, Wiktionar
 | 舰 | sound | 见 | 監 |
 | 艰 | meaning | 艮 | 𦰩 |
 | 艰 | sound | 堇 | 艮 |
+| 苏 | sound | 稣 | 穌 |
+| 蛋 | sound | 延 | 延 |
 | 补 | sound | 卜 | 甫 |
 | 觉 | sound | ⺍ | 𦥯 |
 | 触 | sound | 虫 | 蜀 |
@@ -369,7 +380,9 @@ EquivalentUnifiedIdeograph), CC-CEDICT, Make Me a Hanzi decomposition, Wiktionar
 | 轻 | sound | 工 | 巠 |
 | 载 | sound | 哉 | 𢦏 |
 | 辣 | sound | 束 | 剌 |
+| 边 | sound | 臱 | 臱 |
 | 迁 | sound | 千 | 䙴 |
+| 过 | sound | 咼 | 咼 |
 | 运 | sound | 云 | 軍 |
 | 述 | sound | 术 | 朮 |
 | 追 | sound | 㠯 | 𠂤 |

@@ -10,6 +10,9 @@ and the full license texts ship in `app/assets/licenses/`.
 | Dictionary | [CC-CEDICT](https://cc-cedict.org/wiki/) by MDBG and contributors | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) | Every pinyin, meaning, measure word and traditional form in the app |
 | Opposites | [WordNet 3.1](https://wordnet.princeton.edu/) by Princeton University | [WordNet licence](https://wordnet.princeton.edu/license-and-commercial-use) | Checking that opposite pairs (大 big / 小 small) are antonyms in English |
 | Key sounds tips | Wikipedia, [Standard Chinese phonology](https://en.wikipedia.org/wiki/Standard_Chinese_phonology) | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) | The short "how to tell them apart" tips in Practice > Key sounds (`tools/sources/sound_tips.tsv`), summarised from the article; each tip lists the sentences it is based on |
+| Character parts | [Unicode Unihan database](https://www.unicode.org/charts/unihan.html) (kRSUnicode, CJKRadicals, EquivalentUnifiedIdeograph, radical names; Unicode 17.0) | [Unicode License v3](https://www.unicode.org/license.txt) | Which dictionary part (radical) each character is filed under and the forms and English names of the parts |
+| Character pieces | [Make Me a Hanzi](https://github.com/skishore/makemeahanzi) `dictionary.txt` by Shaunak Kishore | [LGPL 3.0 or later](https://www.gnu.org/licenses/lgpl-3.0.html) | The pieces each character is drawn with, and its meaning/sound piece labels (used only where Wiktionary agrees). Its "hint" stories are not used. Our trimmed copy is `tools/sources/char_parts/mmah.tsv`, under the same licence |
+| Character origins | [Wiktionary](https://en.wiktionary.org/) "Glyph origin" sections, by Wiktionary contributors | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) | A second check on which piece gives the meaning and which gives the sound (`tools/sources/char_parts/wiktionary.tsv`, with each page's revision number) |
 | Voices | [Google Cloud Text-to-Speech](https://cloud.google.com/text-to-speech) | Google Cloud terms | Female and male audio clips |
 | Audio check | [Google Cloud Speech-to-Text](https://cloud.google.com/speech-to-text) | Google Cloud terms | Checking each clip says the right word |
 | Say it recogniser | [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) by the k2-fsa project, with its small streaming Zipformer CTC Chinese model (`sherpa-onnx-streaming-zipformer-small-ctc-zh-int8-2025-04-01`) | [Apache 2.0](https://www.apache.org/licenses/LICENSE-2.0) (the model came with no separate licence file; it is published by the same project) | Hearing what the learner said, on the device, in the Say it practice |
@@ -22,6 +25,9 @@ choices in `tools/sources/readings.tsv`, the phrase list in
 `tools/sources/phrases.tsv`, the tone-set fill list in `tools/sources/tone_words.tsv`) are included under the same license.
 The same goes for `app/assets/data/char_tones.tsv` (every reading CC-CEDICT gives each
 character, made by `tools/char_tones.py`), which Say it uses to name what the recogniser heard.
+`app/assets/data/char_parts.json` holds material from CC-CEDICT and Wiktionary (both CC BY-SA 4.0),
+so it is shared under CC BY-SA 4.0 too; the Make Me a Hanzi pieces in it stay under the LGPL 3.0 or later,
+and the Unicode data under the Unicode License v3.
 
 ## What is ours
 
@@ -78,6 +84,14 @@ character, made by `tools/char_tones.py`), which Say it uses to name what the re
   is the wrong one, are ours and are checked in English before use.
 - Character families are worked out by the app: every library entry that uses
   the character. Nothing is added by hand.
+- Character parts (`tools/char_parts.py`): the part names are Unicode's official
+  English radical names; the readings and meanings beside them are CC-CEDICT's.
+  Two rules are ours and the app says so: the six one-stroke radicals
+  (一 丨 丶 丿 乙 亅) get no group because they are only filing labels, and a part
+  needs three characters for a group. Once Wiktionary data is in, a character
+  joins its part's group only when both Make Me a Hanzi and Wiktionary say that
+  part gives the meaning. `tools/char_parts_report.md` lists every part and every
+  place the two sources disagree.
 
 ## Planned sources (not used yet)
 

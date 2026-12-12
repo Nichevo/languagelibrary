@@ -49,11 +49,12 @@ import zipfile
 from collections import defaultdict
 from pathlib import Path
 
-from tools.pinyin import to_marks
+from tools.pinyin import split_initial, to_marks
 
 ROOT = Path(__file__).resolve().parent.parent
 SRC = Path(__file__).resolve().parent / "sources" / "char_parts"
 LIBRARY = ROOT / "app" / "assets" / "data" / "library.json"
+CHAR_TONES = ROOT / "app" / "assets" / "data" / "char_tones.tsv"
 OUT_JSON = ROOT / "app" / "assets" / "data" / "char_parts.json"
 OUT_REPORT = Path(__file__).resolve().parent / "char_parts_report.md"
 
@@ -291,6 +292,35 @@ def wiki_roles(text: str) -> tuple[set[str], set[str]]:
     return {x for x in sem if x}, {x for x in pho if x}
 
 
+# ------------------------------------------------------------------ rhymes
+
+def load_readings() -> dict[str, list[str]]:
+    """Every CC-CEDICT reading of each character (app/assets/data/char_tones.tsv)."""
+    out = {}
+    for line in CHAR_TONES.read_text(encoding="utf-8").splitlines():
+        if line and not line.startswith("#"):
+            c, _, rs = line.partition("\t")
+            out[c] = rs.split()
+    return out
+
+
+def final_of(reading: str) -> str:
+    """The final of a numbered reading, without its tone: qing1 -> ing, ju4 -> ü."""
+    letters = re.sub(r"\d", "", reading.lower()).replace("u:", "ü").replace("v", "ü")
+    ini, fin = split_initial(letters)
+    if ini in ("j", "q", "x", "y") and fin.startswith("u"):
+        fin = "ü" + fin[1:]
+    if ini == "y" and fin == "i":
+        fin = "i"
+    return fin
+
+
+def rhymes(readings: dict[str, list[str]], a: str, b: str) -> bool:
+    """Whether some reading of [a] has the same final as some reading of [b] (情 qíng, 青 qīng)."""
+    fa = {final_of(r) for r in readings.get(a, [])}
+    return any(final_of(r) in fa for r in readings.get(b, []))
+
+
 # ------------------------------------------------------------------ building
 
 def _clean(m: str) -> str:
@@ -344,6 +374,7 @@ def part_info(src: Sources, n: int, shown: list[str]) -> dict:
 
 def build(lib: dict) -> tuple[dict, dict]:
     src = Sources()
+    readings = load_readings()
     chars, trad_of = library_chars(lib)
     out_chars, used = {}, set()
     stats = defaultdict(int)
@@ -371,7 +402,7 @@ def build(lib: dict) -> tuple[dict, dict]:
                 used.add(rad[0])
                 stats["grouped"] += 1
         # Step 2: meaning and sound pieces, only where both sources agree.
-        if etype == "pictophonetic" and msem and src.wiki:
+        if etype == "pictophonetic" and msem and src.wiki and "in" in row:
             wsem, wpho = set(), set()
             for page in [c, *trad_of.get(c, ()), *src.trad.get(c, ())]:
                 s, p = wiki_roles(src.wiki.get(page, ""))
@@ -379,14 +410,18 @@ def build(lib: dict) -> tuple[dict, dict]:
                 wpho |= p
             if wsem or wpho:
                 stats["wiktionary"] += 1
-                if any(same_piece(src, msem, w) for w in wsem) and msem in pieces + [x for x in pieces]:
+                if any(same_piece(src, msem, w) for w in wsem) and msem in pieces:
                     row["s"] = msem
                     stats["meaning"] += 1
                 elif msem:
                     differ.append((c, "meaning", msem, "".join(sorted(wsem)) or "-"))
-                if mpho and any(same_piece(src, mpho, w) for w in wpho):
+                if mpho and mpho in pieces and any(same_piece(src, mpho, w) for w in wpho):
                     row["ph"] = mpho
                     stats["sound"] += 1
+                    # Our rule for sound groups: it still rhymes with the piece today.
+                    if rhymes(readings, c, mpho):
+                        row["rh"] = 1
+                        stats["rhymes"] += 1
                 elif mpho:
                     differ.append((c, "sound", mpho, "".join(sorted(wpho)) or "-"))
         if row:
@@ -422,6 +457,7 @@ def write_report(rep: dict, data: dict) -> None:
             f"- Pictophonetic characters with a Wiktionary Glyph origin we could read: {s.get('wiktionary', 0)}",
             f"- Meaning piece shown (both agree): {s.get('meaning', 0)}",
             f"- Sound piece shown (both agree): {s.get('sound', 0)}",
+            f"- ...of which still rhyme with it today, so they join its sound group: {s.get('rhymes', 0)}",
         ]
     else:
         lines.append("- Wiktionary data not fetched yet: no meaning or sound labels.")

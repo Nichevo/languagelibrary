@@ -61,6 +61,28 @@ class AboutScreen extends StatelessWidget {
           'and each pattern names the page it comes from. Sentences are split into chunks by this app.',
     ),
     (
+      'Unicode Unihan database',
+      'Unicode, Inc., Unicode License v3',
+      'https://www.unicode.org/charts/unihan.html',
+      'Which dictionary part (radical) each character is filed under, the forms of each part (氵 is a form of 水) '
+          'and the English names of the parts, for Learn > Character parts.',
+    ),
+    (
+      'Make Me a Hanzi',
+      'Shaunak Kishore, dictionary data under the GNU LGPL 3.0 or later',
+      'https://github.com/skishore/makemeahanzi',
+      'The pieces each character is drawn with (河 = 氵 + 可), and which piece gives the meaning or the sound. '
+          'Its stories about how characters came about are not used.',
+    ),
+    (
+      'Wiktionary',
+      'Wiktionary contributors, Creative Commons BY-SA 4.0',
+      'https://en.wiktionary.org/',
+      'Meaning parts and sound parts are shown only where Wiktionary\'s Glyph origin and Make Me a Hanzi '
+          'agree. Which parts get a group (three characters or more, not the one-stroke parts, and sound groups '
+          'only with characters that still rhyme) is our rule.',
+    ),
+    (
       'Voices',
       'Google Cloud Text-to-Speech',
       'https://cloud.google.com/text-to-speech',
