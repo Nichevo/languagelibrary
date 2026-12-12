@@ -1,0 +1,36 @@
+name: Fetch character origins
+
+# Reads Wiktionary's "Glyph origin" for every library character
+# (en.wiktionary.org is blocked on some build machines), rebuilds the
+# character parts data and commits both to the branch it ran on.
+on:
+  workflow_dispatch:
+  push:
+    branches-ignore: [main]
+    paths: [tools/fetch_wiktionary.py, .github/workflows/fetch-char-origins.yml]
+
+permissions:
+  contents: read
+
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    # Commits the fetched file back to the branch. No pull request trigger,
+    # so this only runs for manual runs and pushes that change the fetcher.
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - run: python -m unittest tools.tests.test_char_parts -v
+      - run: python -m tools.fetch_wiktionary
+      - run: python -m tools.char_parts
+      - name: Commit the origins
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add tools/sources/char_parts/wiktionary.tsv app/assets/data/char_parts.json tools/char_parts_report.md
+          git diff --cached --quiet || git commit -m "Update Wiktionary character origins"
+          git push
