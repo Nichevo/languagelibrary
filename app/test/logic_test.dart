@@ -3,6 +3,7 @@ import 'dart:io';
 import 'dart:math';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:language_library/data/char_parts.dart';
 import 'package:language_library/data/library.dart';
 import 'package:language_library/data/daily.dart';
 import 'package:language_library/data/user_store.dart';
@@ -13,7 +14,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 Library loadRealLibrary() {
   final data = jsonDecode(File('assets/data/library.json').readAsStringSync()) as Map<String, dynamic>;
-  return Library.fromJson(data);
+  final parts = jsonDecode(File('assets/data/char_parts.json').readAsStringSync()) as Map<String, dynamic>;
+  return Library.fromJson(data, parts: CharParts.fromJson(parts));
 }
 
 void main() {

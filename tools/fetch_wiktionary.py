@@ -68,14 +68,18 @@ def fetch_batch(batch: list[str]) -> dict[str, tuple[int, str]]:
         "format": "json", "formatversion": "2", "titles": "|".join(batch),
     })
     req = urllib.request.Request(f"{API}?{q}", headers={"User-Agent": AGENT})
-    for attempt in range(4):
+    for attempt in range(8):
         try:
             with urllib.request.urlopen(req, timeout=60) as r:
                 data = json.load(r)
             break
-        except Exception as e:  # network hiccup: wait and try again
-            print(f"retrying after {e}", file=sys.stderr)
-            time.sleep(5 * (attempt + 1))
+        except Exception as e:  # too many requests or a network hiccup: wait and try again
+            wait = 30 * 2 ** min(attempt, 3)
+            retry_after = getattr(e, "headers", None) and e.headers.get("Retry-After")
+            if retry_after and retry_after.isdigit():
+                wait = max(wait, int(retry_after))
+            print(f"waiting {wait}s after {e}", file=sys.stderr)
+            time.sleep(wait)
     else:
         raise SystemExit("Wiktionary did not answer")
     out = {}
@@ -94,7 +98,7 @@ def main():
     for i in range(0, len(names), 50):
         found.update(fetch_batch(names[i:i + 50]))
         print(f"{min(i + 50, len(names))}/{len(names)} pages", file=sys.stderr)
-        time.sleep(1)
+        time.sleep(3)  # be gentle: Wiktionary asks bots to go slowly
     with open(OUT, "w", encoding="utf-8") as f:
         f.write("# Wiktionary (CC BY-SA 4.0) Glyph origin sections: page, revision id, wikitext (\\n for new lines)\n")
         for t in sorted(found):
