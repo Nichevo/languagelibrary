@@ -31,7 +31,7 @@ flashcards with spaced repetition.
 ```
 app/                 Flutter app
   assets/data/       library.json (built by tools/build_data.py), char_tones.tsv (tools/char_tones.py),
-                     sound_pairs.json (tools/sound_pairs.py)
+                     sound_pairs.json (tools/sound_pairs.py), char_parts.json (tools/char_parts.py)
   assets/audio/      voice clips + manifest.json (made by tools/generate_audio.py),
                      pitch_refs.json (each clip's pitch line, tools/pitch_refs.py)
   assets/licenses/   full license texts (tools/fetch_licenses.py)
@@ -148,6 +148,18 @@ which groups may show what it heard:
 ```
 python3 -m tools.sound_pairs
 python3 -m tools.sound_pairs --heard-test
+```
+
+Refresh Learn > Character parts and its report, `tools/char_parts_report.md`.
+`--fetch` downloads Unicode, Make Me a Hanzi and CC-CEDICT again into
+`tools/sources/char_parts/`; without it the build uses those saved copies.
+Wiktionary's Glyph origins come from `python3 -m tools.fetch_wiktionary`, which the
+"Fetch character origins" GitHub workflow runs (run it from the Actions tab, or
+push a change to `tools/fetch_wiktionary.py`):
+
+```
+python3 -m tools.char_parts
+python3 -m tools.char_parts --fetch
 ```
 
 After new voice clips, work out their pitch lines (the dotted guide on the Say it

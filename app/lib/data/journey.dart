@@ -136,9 +136,11 @@ class Connections {
   Connections(this.lib, this.store) : _ix = _Index.of(lib) {
     yours = yourWords(lib, store);
     known = knownWords(lib, store);
+    final cp = lib.parts;
     for (final id in yours) {
       for (final c in chars(lib.byId[id]!.simplified)) {
         (yourByChar[c] ??= []).add(id);
+        if (cp.inGroup(c)) (yourByPart[cp.chars[c]!.part!] ??= []).add(c);
       }
     }
     for (final MapEntry(key: s, value: parts) in _ix.sentenceParts.entries) {
@@ -155,6 +157,9 @@ class Connections {
 
   /// Character -> the learner's words that have it.
   final yourByChar = <String, List<String>>{};
+
+  /// Part (radical number) -> characters of the learner's words filed under it.
+  final yourByPart = <int, List<String>>{};
   final _finishes = <String, List<String>>{};
 
   /// Every word the library has with character [c].
@@ -177,6 +182,18 @@ class Connections {
       } else {
         reasons.add('you know ${shared.join(' + ')}');
         score += 2 * shared.length / cs.length;
+      }
+    } else {
+      // No character in common: a part in common counts for a little.
+      for (final c in cs) {
+        if (!lib.parts.inGroup(c)) continue;
+        final part = lib.parts.partOf(c)!;
+        final others = [for (final x in yourByPart[part.id] ?? const <String>[]) if (x != c) x];
+        if (others.isEmpty) continue;
+        final mine = {...others}.take(2).join(', ');
+        reasons.add('shares ${lib.parts.chars[c]!.form ?? part.show} ${part.name} with $mine');
+        score += 0.4;
+        break;
       }
     }
     final fin = _finishes[e.id]?.length ?? 0;

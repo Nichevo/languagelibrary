@@ -47,6 +47,10 @@ void _registerDataLicenses() {
     'complete-hsk-vocabulary (MIT)': 'assets/licenses/complete-hsk-vocabulary-MIT.txt',
     'WordNet (Princeton University)': 'assets/licenses/WordNet-license.txt',
     'sherpa-onnx Chinese speech model (Apache 2.0)': 'assets/licenses/Apache-2.0.txt',
+    'Unicode Unihan database (Unicode License v3)': 'assets/licenses/Unicode-License-v3.txt',
+    'Make Me a Hanzi dictionary data (LGPL 3.0 or later)': 'assets/licenses/LGPL-3.0.txt',
+    'Make Me a Hanzi dictionary data (GPL 3.0, which the LGPL builds on)': 'assets/licenses/GPL-3.0.txt',
+    'Wiktionary (CC BY-SA 4.0)': 'assets/licenses/CC-BY-SA-4.0.txt',
   };
   LicenseRegistry.addLicense(() async* {
     for (final MapEntry(key: name, value: path) in files.entries) {

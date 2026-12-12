@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'common.dart';
 import 'families_screen.dart';
+import 'parts_screen.dart';
 import 'patterns_screen.dart';
 import 'scales_screen.dart';
 import 'settings_screen.dart';
@@ -26,6 +27,8 @@ final learnSections = <LearnSection>[
       (q, m) => PatternsView(matching: m)),
   LearnSection('Tricky sounds', 'Words that differ only by tone', Icons.hearing, (q, m) => SoundsView(matching: m)),
   LearnSection('Pairs & scales', 'Opposites and words in order', Icons.swap_vert, (q, m) => ScalesView(matching: m)),
+  LearnSection('Character parts', 'One part, many characters', Icons.extension_outlined,
+      (q, m) => PartsView(query: q, matching: m)),
 ];
 
 /// The Learn tab: the ways in, beyond single words.

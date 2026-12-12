@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/services.dart';
 
 import '../models/entry.dart';
+import 'char_parts.dart';
 import 'conversations.dart';
 import 'key_sounds.dart';
 
@@ -73,9 +74,11 @@ class Library {
       this.scales = const [],
       this.patterns = const [],
       Conversations? conversations,
-      this.keySounds = KeySounds.empty})
+      this.keySounds = KeySounds.empty,
+      CharParts? parts})
       : audioFiles = audioFiles ?? const {},
         conversations = conversations ?? Conversations.empty,
+        parts = parts ?? CharParts.empty,
         byId = {for (final e in entries) e.id: e};
 
   final List<Entry> entries;
@@ -88,6 +91,9 @@ class Library {
 
   /// Sound pairs for Practice > Key sounds.
   final KeySounds keySounds;
+
+  /// What each character is made of (Learn > Character parts).
+  final CharParts parts;
 
   /// The patterns that use sentence [e] as an example.
   List<SentencePattern> patternsFor(Entry e) =>
@@ -137,7 +143,10 @@ class Library {
 
   /// The library from the parsed library.json.
   factory Library.fromJson(Map<String, dynamic> data,
-      {Map<String, String>? audioFiles, Conversations? conversations, KeySounds keySounds = KeySounds.empty}) {
+      {Map<String, String>? audioFiles,
+      Conversations? conversations,
+      KeySounds keySounds = KeySounds.empty,
+      CharParts? parts}) {
     final entries = [
       for (final e in data['entries'] as List) Entry.fromJson(e as Map<String, dynamic>),
     ];
@@ -159,7 +168,12 @@ class Library {
         ]),
     ];
     return Library(entries,
-        audioFiles: audioFiles, scales: scales, patterns: patterns, conversations: conversations, keySounds: keySounds);
+        audioFiles: audioFiles,
+        scales: scales,
+        patterns: patterns,
+        conversations: conversations,
+        keySounds: keySounds,
+        parts: parts);
   }
 
   static Future<Library> load([AssetBundle? bundle]) async {
@@ -181,7 +195,10 @@ class Library {
       // No studio audio made yet: the app falls back to the phone's own voice.
     }
     return Library.fromJson(data,
-        audioFiles: audio, conversations: await Conversations.load(b), keySounds: await KeySounds.load(b));
+        audioFiles: audio,
+        conversations: await Conversations.load(b),
+        keySounds: await KeySounds.load(b),
+        parts: await CharParts.load(b));
   }
 
   String? audioFor(Entry e, {required bool female}) => audioFiles['${e.id}_${female ? 'f' : 'm'}'];
