@@ -14,7 +14,23 @@ struct QuizState {
   private func key(_ name: String) -> String { "ios.\(feed).\(name)" }
 
   var index: Int { d.integer(forKey: key("index")) }
-  var picked: Int { d.object(forKey: key("picked")) as? Int ?? -1 }
+
+  /// The option picked on the question showing now, or -1. The app makes new
+  /// questions each time it is used, so a pick only counts on the question it
+  /// was made on.
+  var picked: Int {
+    if let on = d.string(forKey: key("pickedOn")), on != questionKey { return -1 }
+    return d.object(forKey: key("picked")) as? Int ?? -1
+  }
+
+  /// Tells one question from another, whatever its place in the list.
+  private var questionKey: String {
+    let questions = WidgetData.list(feed)
+    guard !questions.isEmpty else { return "" }
+    let q = questions[min(max(index, 0), questions.count - 1)]
+    return ([q.str("id"), q.str("method")] + q.strings("opts")).joined(separator: "|")
+  }
+
   private var isToday: Bool { d.string(forKey: key("day")) == WidgetData.dayKey() }
   var right: Int { isToday ? d.integer(forKey: key("right")) : 0 }
   var done: Int { isToday ? d.integer(forKey: key("done")) : 0 }
@@ -29,6 +45,7 @@ struct QuizState {
     d.set(r + (ok ? 1 : 0), forKey: key("right"))
     d.set(n + 1, forKey: key("done"))
     d.set(option, forKey: key("picked"))
+    d.set(questionKey, forKey: key("pickedOn"))
     QuizLog.add(id: q.str("id"), method: q.str("method", "widget"), ok: ok,
                 shown: d.double(forKey: key("shown")))
   }

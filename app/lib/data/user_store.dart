@@ -628,13 +628,16 @@ class UserStore extends ChangeNotifier {
       }
     });
 
-    // The journey's weeks: whichever device planned or changed them last.
+    // The journey's weeks: whichever device planned or changed them last, with
+    // what only the other one has (its weeks, checks, how a week felt) filled in.
+    final theirWeeks = [
+      for (final w in data['weeks'] as List? ?? const []) JourneyWeek.fromJson(w as Map<String, dynamic>),
+    ];
+    final joined = side('journey') > 0 ? _joinWeeks(theirWeeks, weeks) : _joinWeeks(weeks, theirWeeks);
+    weeks
+      ..clear()
+      ..addAll(joined);
     if (side('journey') > 0) {
-      weeks
-        ..clear()
-        ..addAll([
-          for (final w in data['weeks'] as List? ?? const []) JourneyWeek.fromJson(w as Map<String, dynamic>),
-        ]);
       nextWeek = data['nextWeek'] == null ? null : JourneyWeek.fromJson(data['nextWeek'] as Map<String, dynamic>);
       if (weeks.isNotEmpty && !journeyAsked) {
         journeyOn = true;
@@ -652,6 +655,39 @@ class UserStore extends ChangeNotifier {
       cardsUpdated: cardsUpdated,
       triesAdded: triesAdded,
     );
+  }
+
+  /// [latest] with what only [other] has: weeks missing from it, and for the
+  /// same week on both, a check, a feeling or caught-up days it doesn't have.
+  static List<JourneyWeek> _joinWeeks(List<JourneyWeek> latest, List<JourneyWeek> other) {
+    final out = List.of(latest);
+    for (final o in other) {
+      final w = out.where((w) => w.start == o.start).firstOrNull;
+      if (w == null) {
+        out.add(o);
+        continue;
+      }
+      // Each device planned its own: keep the latest one as it is.
+      if (w.path != o.path || w.title != o.title) continue;
+      w.feel ??= o.feel;
+      w.catchUpSkipped ??= o.catchUpSkipped;
+      w.caughtUp
+        ..addAll(o.caughtUp.where((d) => !w.caughtUp.contains(d)).toList())
+        ..sort();
+      final mine = w.held, theirs = o.held;
+      if (mine == null) {
+        w.held = theirs;
+      } else if (theirs != null) {
+        w.held = mine.copyWith(
+          sunday: mine.sunday ?? theirs.sunday,
+          sundayAt: mine.sundayAt ?? theirs.sundayAt,
+          back: mine.back ?? theirs.back,
+          backAt: mine.backAt ?? theirs.backAt,
+        );
+      }
+    }
+    out.sort((a, b) => a.start.compareTo(b.start));
+    return out.length > maxWeeks ? out.sublist(out.length - maxWeeks) : out;
   }
 
   /// The data part of a sync file or backup made by [exportBackup].

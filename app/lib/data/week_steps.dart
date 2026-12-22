@@ -209,16 +209,14 @@ Map<String, String> mixedKinds(
 /// What a step's done words are saved under today.
 String stepKey(JourneyWeek week, int day, int step, DateTime now) => '${dayKey(now)}|${dayKey(week.start)}|$day|$step';
 
-/// The words of [step] done today. Say it counts every word tried today.
+/// The words of [step] done today. Say it counts every word tried today, also
+/// one the recogniser couldn't hear at all (which isn't in the try log).
 Set<String> stepDone(UserStore store, JourneyWeek week, int day, int index, DayStep step, DateTime now) {
   final ids = step.ids.toSet();
-  if (step.kind == StepKind.sayIt) {
-    return {
+  return {
+    if (step.kind == StepKind.sayIt)
       for (final id in sayItTriedToday(store, now).keys)
         if (ids.contains(id)) id,
-    };
-  }
-  return {
     for (final id in store.weekSteps[stepKey(week, day, index, now)] ?? const <String>[])
       if (ids.contains(id)) id,
   };
@@ -264,7 +262,9 @@ List<(String, int, int)> methodResults(UserStore store, JourneyWeek week, {int a
   final right = <String, int>{}, total = <String, int>{};
   for (final r in store.reviews) {
     final id = r.id;
-    if (id == null || r.method == 'cards' || !words.contains(id) || r.at.isBefore(week.start) || !r.at.isBefore(end)) {
+    // Say it is counted from its own log below, which has every try; its first
+    // tries are in the answers too and would count twice.
+    if (id == null || r.method == 'cards' || r.method == 'speak' || !words.contains(id) || r.at.isBefore(week.start) || !r.at.isBefore(end)) {
       continue;
     }
     final m = r.method == 'opposite' ? 'order' : r.method;

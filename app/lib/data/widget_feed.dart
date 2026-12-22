@@ -108,6 +108,7 @@ List<Map<String, Object>> _oppositeQuestions(Library library, Random rnd, int co
     for (final w in [...words]..shuffle(rnd)) {
       if (others.length == 3) break;
       if (w.simplified == ask.simplified || w.simplified == answer.simplified) continue;
+      if (library.alsoOpposite(ask, answer, w)) continue;
       if (others.any((o) => o.simplified == w.simplified)) continue;
       others.add(w);
     }

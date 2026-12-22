@@ -152,7 +152,7 @@ class TalkProgress extends StatelessWidget {
   }
 
   static String _due(DateTime due, DateTime today) {
-    final days = dayOf(due).difference(today).inDays;
+    final days = dayNumber(due) - dayNumber(today);
     if (days <= 0) return 'Review due';
     return days == 1 ? 'Again tomorrow' : 'Again in $days days';
   }

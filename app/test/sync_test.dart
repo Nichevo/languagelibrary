@@ -243,5 +243,35 @@ void main() {
       expect(phone.starred, contains('z'), reason: "the iPad's change was joined, not lost");
       expect(fileInDropbox, contains('"z"'));
     });
+
+    test('a token that ran out early is renewed instead of unlinking', () async {
+      final ok = dropbox();
+      var refuse = false;
+      var refused = 0;
+      final client = MockClient((req) async {
+        if (refuse && req.url.path == '/2/files/download' && refused++ == 0) {
+          return http.Response('{"error_summary": "expired_access_token/"}', 401);
+        }
+        final copy = http.Request(req.method, req.url)
+          ..headers.addAll(req.headers)
+          ..bodyBytes = req.bodyBytes;
+        return http.Response.fromStream(await ok.send(copy));
+      });
+      final s = DropboxSync(prefs, client: client, authorize: (_, _) async => '${DropboxSync.redirectUri}?code=CODE');
+      await s.link(phone);
+      refuse = true;
+      expect(await s.sync(phone), isNotNull);
+      expect(refused, 2);
+      expect(s.linked, isTrue);
+      expect(s.lastError, isNull);
+    });
+
+    test('linking with no internet says so', () async {
+      final s = DropboxSync(prefs,
+          client: MockClient((_) async => throw http.ClientException('offline')),
+          authorize: (_, _) async => '${DropboxSync.redirectUri}?code=CODE');
+      expect(await s.link(phone), isFalse);
+      expect(s.lastError, contains('internet'));
+    });
   });
 }

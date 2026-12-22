@@ -200,6 +200,18 @@ abstract class QuizBase(private val feed: String, private val stateName: String)
         private const val PICK = "app.languagelibrary.language_library.QUIZ_PICK"
         private const val NEXT = "app.languagelibrary.language_library.QUIZ_NEXT"
         private val options = intArrayOf(R.id.o0, R.id.o1, R.id.o2, R.id.o3)
+
+        /** Tells one question from another, whatever its place in the list. */
+        private fun sameAs(q: JSONObject): String = q.optString("id") + "|" + q.optString("method") + "|" + q.optString("opts")
+
+        /**
+         * The option picked on [q], or -1. The app makes new questions each time it is
+         * used, so a pick only counts on the question it was made on.
+         */
+        private fun pickedOn(state: SharedPreferences, q: JSONObject): Int {
+            val on = state.getString("pickedOn", null)
+            return if (on != null && on != sameAs(q)) -1 else state.getInt("picked", -1)
+        }
     }
 
     override fun onReceive(context: Context, intent: Intent) {
@@ -211,13 +223,13 @@ abstract class QuizBase(private val feed: String, private val stateName: String)
             if (state.getString("day", "") != WidgetData.today()) {
                 edit.putString("day", WidgetData.today()).putInt("right", 0).putInt("done", 0)
             }
-            if (intent.action == PICK && state.getInt("picked", -1) < 0 && questions.length() > 0) {
-                val q = questions.getJSONObject(state.getInt("index", 0).coerceIn(0, questions.length() - 1))
+            val q = if (questions.length() > 0) questions.getJSONObject(state.getInt("index", 0).coerceIn(0, questions.length() - 1)) else null
+            if (intent.action == PICK && q != null && pickedOn(state, q) < 0) {
                 val pick = intent.getIntExtra("opt", 0)
                 val sameDay = state.getString("day", "") == WidgetData.today()
                 val right = (if (sameDay) state.getInt("right", 0) else 0) + if (pick == q.optInt("right")) 1 else 0
                 val done = (if (sameDay) state.getInt("done", 0) else 0) + 1
-                edit.putInt("picked", pick).putInt("right", right).putInt("done", done)
+                edit.putInt("picked", pick).putString("pickedOn", sameAs(q)).putInt("right", right).putInt("done", done)
                 logAnswer(context, q.optString("id"), q.optString("method", "widget"), pick == q.optInt("right"), state.getLong("shown", 0L))
             } else if (intent.action == NEXT) {
                 val count = questions.length()
@@ -259,7 +271,6 @@ abstract class QuizBase(private val feed: String, private val stateName: String)
     override fun onUpdate(context: Context, appWidgetManager: AppWidgetManager, appWidgetIds: IntArray, widgetData: SharedPreferences) {
         val questions = WidgetData.list(widgetData, feed)
         val state = context.getSharedPreferences(stateName, Context.MODE_PRIVATE)
-        val picked = state.getInt("picked", -1)
         val tone = widgetData.getBoolean("toneHanzi", true)
         val today = state.getString("day", "") == WidgetData.today()
         val right = if (today) state.getInt("right", 0) else 0
@@ -277,6 +288,7 @@ abstract class QuizBase(private val feed: String, private val stateName: String)
             }
             val q = questions.getJSONObject(state.getInt("index", 0).coerceIn(0, questions.length() - 1))
             val answer = q.optInt("right")
+            val picked = pickedOn(state, q)
             val opts = q.optJSONArray("opts") ?: JSONArray()
             // Questions saved before the kinds existed have only "hz" and "py".
             val big = q.optString("big", q.optString("hz"))

@@ -120,6 +120,21 @@ class Library {
     return out;
   }();
 
+  /// Whether [o] would also be a right answer to "what's the opposite of
+  /// [word]?" when the answer is [answer]: another opposite of it (高 has both 低
+  /// and 矮), or a word that means the same as the answer.
+  bool alsoOpposite(Entry word, Entry answer, Entry o) =>
+      o.sharesMeaning(answer) || (_oppositeIds[word.id]?.contains(o.id) ?? false);
+
+  late final Map<String, Set<String>> _oppositeIds = () {
+    final out = <String, Set<String>>{};
+    for (final p in opposites) {
+      (out[p.a.id] ??= {}).add(p.b.id);
+      (out[p.b.id] ??= {}).add(p.a.id);
+    }
+    return out;
+  }();
+
   /// `id_f` / `id_m` -> file name under assets/audio/.
   final Map<String, String> audioFiles;
 

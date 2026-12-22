@@ -33,7 +33,8 @@ class SayItScreen extends StatefulWidget {
       this.stepBar,
       this.recorder,
       this.checker,
-      this.random});
+      this.random,
+      this.onTried});
 
   /// Practise these. Otherwise a round is picked (see [sayItQueue]).
   final List<Entry>? entries;
@@ -48,6 +49,10 @@ class SayItScreen extends StatefulWidget {
   final Recorder? recorder;
   final SpeechChecker? checker;
   final Random? random;
+
+  /// Called with each entry a try was made at, also one where the recogniser
+  /// heard nothing.
+  final void Function(String id)? onTried;
 
   @override
   State<SayItScreen> createState() => _SayItScreenState();
@@ -194,12 +199,13 @@ class _SayItScreenState extends State<SayItScreen> {
       });
       return;
     }
+    final e = _entry!, round = _at;
     setState(() => _phase = _Phase.checking);
     try {
       final result = await _checker.analyse(path);
       final tones = await loadCharTones();
-      if (!mounted) return;
-      final e = _entry!;
+      // Moved on while it was checking: the recording was of another word.
+      if (!mounted || _at != round || !identical(_entry, e) || _phase != _Phase.checking) return;
       final scope = AppScope.of(context);
       final clip = scope.library.audioFor(e, female: scope.store.femaleVoice) ??
           scope.library.audioFor(e, female: !scope.store.femaleVoice);
@@ -222,7 +228,7 @@ class _SayItScreenState extends State<SayItScreen> {
         _phase = _Phase.result;
       });
     } catch (err) {
-      if (!mounted) return;
+      if (!mounted || _at != round || !identical(_entry, e)) return;
       setState(() {
         _phase = _check == null ? _Phase.ready : _Phase.result;
         _error = '$err'.replaceFirst('Exception: ', '');
@@ -234,6 +240,7 @@ class _SayItScreenState extends State<SayItScreen> {
   /// at each word in a round also counts as an answer. A single syllable the
   /// recogniser missed altogether isn't counted against you.
   void _log(Entry e, WordCheck check) {
+    widget.onTried?.call(e.id);
     if (check.heardNothing && e.syllables.length == 1) return;
     final store = AppScope.of(context).store;
     store.logSpeakTry(e.id, check.allRight, DateTime.now());
@@ -316,6 +323,7 @@ class _SayItScreenState extends State<SayItScreen> {
     final queue = _queue!;
     final e = _entry;
     final single = widget.entries != null;
+    final recording = _phase == _Phase.recording;
     return Scaffold(
       appBar: AppBar(
         title: const Text('Say it'),
@@ -342,7 +350,7 @@ class _SayItScreenState extends State<SayItScreen> {
                     ],
                     selected: {_sentences},
                     showSelectedIcon: false,
-                    onSelectionChanged: (s) => _switchKind(s.single),
+                    onSelectionChanged: recording ? null : (s) => _switchKind(s.single),
                   ),
                 ),
               ),
@@ -369,9 +377,9 @@ class _SayItScreenState extends State<SayItScreen> {
                       if (!single || _at < queue.length - 1)
                         _check == null
                             ? OutlinedButton.icon(
-                                icon: const Icon(Icons.skip_next), label: const Text('Skip'), onPressed: _next)
+                                icon: const Icon(Icons.skip_next), label: const Text('Skip'), onPressed: recording ? null : _next)
                             : FilledButton.icon(
-                                icon: const Icon(Icons.arrow_forward), label: const Text('Next'), onPressed: _next),
+                                icon: const Icon(Icons.arrow_forward), label: const Text('Next'), onPressed: recording ? null : _next),
                     ],
                   ),
                   const SizedBox(height: 20),

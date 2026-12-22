@@ -159,8 +159,8 @@ List<WeekScore> weekScores(UserStore store) => [
 
 /// Words answered wrong at a check-back taken in the [days] days before
 /// today, newest check-back first, and not since answered right twice in
-/// practice: the ones that cycle back in. Only check-backs from before today
-/// count, so a day's steps don't change part way through it.
+/// practice: the ones that cycle back in. Only check-backs and answers from
+/// before today count, so a day's steps don't change part way through it.
 List<String> cycleBackWords(UserStore store, DateTime now, {int days = 14, int? count = extraWords}) {
   final today = dayOf(now);
   final since = today.subtract(Duration(days: days));
@@ -172,7 +172,9 @@ List<String> cycleBackWords(UserStore store, DateTime now, {int days = 14, int? 
   for (final (at, answers) in backs) {
     for (final id in wrongIn(answers)) {
       if (out.contains(id)) continue;
-      final rightSince = store.reviews.where((r) => r.id == id && r.method != 'cards' && r.right && r.at.isAfter(at)).length;
+      final rightSince = store.reviews
+          .where((r) => r.id == id && r.method != 'cards' && r.right && r.at.isAfter(at) && r.at.isBefore(today))
+          .length;
       if (rightSince < 2) out.add(id);
     }
   }

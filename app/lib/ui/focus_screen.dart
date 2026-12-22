@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../data/daily.dart';
 import '../data/user_store.dart';
 import '../srs/scheduler.dart';
 import 'common.dart';
@@ -167,7 +168,7 @@ class _FocusScreenState extends State<FocusScreen> {
     ];
     if (dates.isEmpty) return '';
     dates.sort();
-    final days = dates.first.difference(DateTime(now.year, now.month, now.day)).inDays;
+    final days = dayNumber(dates.first) - dayNumber(now);
     return days <= 1 ? 'next: tomorrow' : 'next: in $days days';
   }
 

@@ -57,7 +57,7 @@ class StatsView extends StatelessWidget {
     final total = reviews.fold(Duration.zero, (t, r) => t + r.spent);
     final week = [
       for (final r in reviews)
-        if (!r.at.isBefore(today.subtract(const Duration(days: 6)))) r.spent,
+        if (!r.at.isBefore(dayPlus(today, -6))) r.spent,
     ].fold(Duration.zero, (t, s) => t + s);
     var streak = 0;
     // Calendar days, so a change to or from daylight saving doesn't end the run.
@@ -83,7 +83,7 @@ class StatsView extends StatelessWidget {
     // Answers in the last 30 days.
     final recent = [
       for (final r in reviews)
-        if (!r.at.isBefore(today.subtract(const Duration(days: 29)))) r,
+        if (!r.at.isBefore(dayPlus(today, -29))) r,
     ];
     final ratings = List.filled(Rating.values.length, 0);
     for (final r in recent) {
@@ -145,7 +145,7 @@ class StatsView extends StatelessWidget {
           void act(TipAction a) {
             final ids = switch (a) {
               TipAction.practiseTricky => [
-                  for (final (id, _, _) in trickyWords(reviews, today.subtract(const Duration(days: 59))))
+                  for (final (id, _, _) in trickyWords(reviews, dayPlus(today, -59)))
                     if (library.byId[id] != null) id,
                 ],
               TipAction.practiseDue => null,
@@ -257,7 +257,7 @@ class StatsView extends StatelessWidget {
             ),
         ]),
         () {
-          final methods = methodStats(reviews, today.subtract(const Duration(days: 29)));
+          final methods = methodStats(reviews, dayPlus(today, -29));
           final best = bestMethod(methods);
           final used = [for (final m in methods) if (m.answers > 0) m];
           final tested = [for (final m in methods) if (m.tested > 0) m];
@@ -485,7 +485,7 @@ class StatsView extends StatelessWidget {
         }(),
         () {
           final tricky = [
-            for (final (id, misses, answers) in trickyWords(reviews, today.subtract(const Duration(days: 59))))
+            for (final (id, misses, answers) in trickyWords(reviews, dayPlus(today, -59)))
               if (library.byId[id] case final e?) (e, misses, answers),
           ];
           return section('Words that trip you up', note: 'Missed twice or more in the last 60 days', [

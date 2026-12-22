@@ -4,6 +4,8 @@
 // "ease" that goes down when you struggle and up when it is easy, and the
 // gap before the next review grows by that ease each time you get it right.
 
+import 'dart:math';
+
 enum Rating { again, hard, good, easy }
 
 enum Direction {
@@ -59,6 +61,19 @@ class Scheduler {
     final interval = card?.intervalDays ?? 0;
     var ease = card?.ease ?? startEase;
     final lapses = card?.lapses ?? 0;
+
+    // Gone over before it was due: only the days actually waited count, and the
+    // gap never shrinks. So going over the same cards again and again in one
+    // day doesn't push them weeks away.
+    if (card != null && interval > 0 && now.isBefore(card.due) && rating != Rating.again) {
+      final left = DateTime.utc(card.due.year, card.due.month, card.due.day)
+          .difference(DateTime.utc(now.year, now.month, now.day))
+          .inDays;
+      final waited = max(0.0, interval - left);
+      final grown = switch (rating) { Rating.hard => 1.2, Rating.good => ease, _ => ease * 1.3 } * waited;
+      if (rating == Rating.hard) ease = (ease - 0.15).clamp(minEase, 5.0);
+      return _after(reps, max(interval, grown), ease, now, lapses);
+    }
 
     switch (rating) {
       case Rating.again:

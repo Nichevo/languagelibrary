@@ -453,13 +453,17 @@ class _ConversationScreenState extends State<ConversationScreen> {
       });
       return;
     }
+    final said = _picked;
+    if (said == null) return;
+    // Carried on, or stopped the scene, while it was checking.
+    bool gone() => !mounted || _phase != _Phase.saying || !identical(_picked, said);
     setState(() => _mic = _Mic.checking);
     try {
       final result = await _checker.analyse(path);
       final tones = await loadCharTones();
-      if (!mounted) return;
-      final check = checkHeard(_picked!.entry, result.transcript.text, tones);
-      _logWords(_picked!.entry.id, check);
+      if (gone()) return;
+      final check = checkHeard(said.entry, result.transcript.text, tones);
+      _logWords(said.entry.id, check);
       setState(() {
         _tries++;
         _check = check;
@@ -469,7 +473,7 @@ class _ConversationScreenState extends State<ConversationScreen> {
       });
       _scrollDown();
     } catch (err) {
-      if (!mounted) return;
+      if (gone()) return;
       setState(() {
         _mic = _Mic.idle;
         _error = '$err'.replaceFirst('Exception: ', '');
@@ -602,7 +606,7 @@ class _ConversationScreenState extends State<ConversationScreen> {
                   icon: const Icon(Icons.arrow_forward), label: const Text('Carry on'), onPressed: _carryOn)
               : _check == null
               ? OutlinedButton.icon(
-                  icon: const Icon(Icons.skip_next), label: const Text('Skip saying it'), onPressed: _carryOn)
+                  icon: const Icon(Icons.skip_next), label: const Text('Skip saying it'), onPressed: _mic == _Mic.recording ? null : _carryOn)
               : const SizedBox.shrink(),
         ],
       ),
@@ -663,7 +667,7 @@ class _ConversationScreenState extends State<ConversationScreen> {
         // Never blocked: carry on whether or not it was said well.
         Center(
           child: FilledButton.icon(
-              icon: const Icon(Icons.arrow_forward), label: const Text('Carry on'), onPressed: _carryOn),
+              icon: const Icon(Icons.arrow_forward), label: const Text('Carry on'), onPressed: _mic == _Mic.recording ? null : _carryOn),
         ),
       ],
       ],

@@ -108,6 +108,9 @@ class _LanguageLibraryAppState extends State<LanguageLibraryApp> with WidgetsBin
     if (_planning) return;
     _planning = true;
     try {
+      // Another device may have started this week, or picked it: look first.
+      await _syncing;
+      if (!mounted) return;
       await ensureWeek(widget.library, widget.store, DateTime.now());
     } finally {
       _planning = false;
@@ -116,7 +119,17 @@ class _LanguageLibraryAppState extends State<LanguageLibraryApp> with WidgetsBin
 
   /// Brings in progress from the other device when the app opens or comes
   /// back, and sends this device's when it is put away. Only when Dropbox is linked.
-  void _sync() => widget.sync?.sync(widget.store);
+  void _sync() {
+    final sync = widget.sync;
+    if (sync == null || !sync.linked || _syncing != null) return;
+    // Offline or slow, the app doesn't wait for long.
+    _syncing = sync
+        .sync(widget.store)
+        .timeout(const Duration(seconds: 8), onTimeout: () => null)
+        .whenComplete(() => _syncing = null);
+  }
+
+  Future<void>? _syncing;
 
   @override
   void dispose() {

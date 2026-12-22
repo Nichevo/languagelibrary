@@ -64,20 +64,17 @@ PinyinCheck checkPinyin(String typed, Entry e) {
 }
 
 /// Up to [count] other words to choose from, none sounding the same as [target]
-/// and none with the same meaning.
+/// and none sharing a meaning with it.
 List<Entry> distractors(Entry target, List<Entry> pool, int count, Random rnd) {
   final sound = stripTones(normalizePinyin(target.pinyin));
   final seen = {sound};
-  final glosses = {target.gloss};
   final out = <Entry>[];
   for (final e in [...pool]..shuffle(rnd)) {
     if (out.length == count) break;
     if (e.isSentence || e.id == target.id) continue;
-    if (glosses.contains(e.gloss)) continue;
-    if (seen.add(stripTones(normalizePinyin(e.pinyin)))) {
-      glosses.add(e.gloss);
-      out.add(e);
-    }
+    // 只 and 仅 both mean "only", so they can't be in one question.
+    if (e.sharesMeaning(target)) continue;
+    if (seen.add(stripTones(normalizePinyin(e.pinyin)))) out.add(e);
   }
   return out;
 }
