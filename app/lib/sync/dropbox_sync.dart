@@ -109,13 +109,20 @@ class DropboxSync extends ChangeNotifier {
       notifyListeners();
       return false;
     }
-    final res = await _http.post(Uri.https('api.dropboxapi.com', '/oauth2/token'), body: {
-      'code': code,
-      'grant_type': 'authorization_code',
-      'client_id': appKey,
-      'code_verifier': verifier,
-      'redirect_uri': redirectUri,
-    });
+    final http.Response res;
+    try {
+      res = await _http.post(Uri.https('api.dropboxapi.com', '/oauth2/token'), body: {
+        'code': code,
+        'grant_type': 'authorization_code',
+        'client_id': appKey,
+        'code_verifier': verifier,
+        'redirect_uri': redirectUri,
+      });
+    } catch (_) {
+      lastError = 'Couldn\'t reach Dropbox. Check the internet connection and try again.';
+      notifyListeners();
+      return false;
+    }
     if (res.statusCode != 200) {
       lastError = 'Dropbox did not accept the link (${res.statusCode}). Try again.';
       notifyListeners();
@@ -160,8 +167,18 @@ class DropboxSync extends ChangeNotifier {
     notifyListeners();
     try {
       for (var attempt = 0; attempt < 3; attempt++) {
+        final cached = _accessToken != null;
         final token = await _token();
-        final (text, rev) = await _download(token);
+        final String? text, rev;
+        try {
+          (text, rev) = await _download(token);
+        } on _SignedOut {
+          // The saved token may just have run out early: ask for a new one
+          // before deciding the link is gone.
+          if (!cached || attempt > 0) rethrow;
+          _accessToken = null;
+          continue;
+        }
         var result = const MergeResult();
         if (text != null) result = await store.mergeFrom(UserStore.backupData(text));
         if (await _upload(token, store.exportBackup(DateTime.now()), rev)) {

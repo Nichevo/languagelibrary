@@ -52,7 +52,8 @@ List<PairsQuestion> pairsSession(Library library, bool Function(Entry) shows, Ra
     final answer = flip ? pair.a : pair.b;
     final others = [
       for (final w in [...words]..shuffle(rnd))
-        if (w.id != word.id && w.id != answer.id && w.simplified != answer.simplified) w,
+        if (w.id != word.id && w.id != answer.id && w.simplified != answer.simplified && !library.alsoOpposite(word, answer, w))
+          w,
     ].take(3);
     out.add(OppositeItem(word, english, answer, [answer, ...others]..shuffle(rnd)));
   }

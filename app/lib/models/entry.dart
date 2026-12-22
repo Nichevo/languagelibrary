@@ -56,6 +56,16 @@ class Entry {
   /// Short English summary for lists and flashcards.
   String get gloss => meanings.take(3).join('; ');
 
+  /// Each meaning in [gloss] on its own, without notes in brackets or a leading
+  /// "to" or "the". Two words with one in common are both right answers to
+  /// "which word means this?".
+  late final Set<String> meaningKeys = {
+    for (final m in gloss.toLowerCase().replaceAll(RegExp(r'\([^)]*\)'), '').split(RegExp(r'[;,/]')))
+      if (m.trim().replaceFirst(RegExp(r'^(to|a|an|the)\s+'), '') case final k when k.isNotEmpty) k,
+  };
+
+  bool sharesMeaning(Entry o) => o.meaningKeys.any(meaningKeys.contains);
+
   /// Lower-case pinyin without tone marks or spaces, for searching.
   late final String searchPinyin = stripTones(pinyin).replaceAll(' ', '');
   late final String searchNumbered =

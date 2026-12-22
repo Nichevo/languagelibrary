@@ -216,7 +216,7 @@ class _WeekDayScreenState extends State<WeekDayScreen> {
         onWordDone: wordDone,
         nextLabel: nextLabel,
       ),
-      StepKind.sayIt => SayItScreen(entries: [for (final id in step.ids) ?lib.byId[id]], carryOn: true, stepBar: bar),
+      StepKind.sayIt => SayItScreen(entries: [for (final id in step.ids) ?lib.byId[id]], carryOn: true, stepBar: bar, onTried: wordDone),
     };
     final result = await Navigator.of(context).push<bool>(MaterialPageRoute(builder: (_) => screen));
     if (!mounted) return;

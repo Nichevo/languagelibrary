@@ -33,9 +33,9 @@ void main() {
     test('good answers space out, again resets', () {
       var c = s.review(null, Rating.good, now);
       expect(c.intervalDays, 1);
-      c = s.review(c, Rating.good, now);
+      c = s.review(c, Rating.good, c.due);
       expect(c.intervalDays, 3);
-      c = s.review(c, Rating.good, now);
+      c = s.review(c, Rating.good, c.due);
       expect(c.intervalDays, 8); // 3 x 2.5 rounded
       final lapsed = s.review(c, Rating.again, now);
       expect(lapsed.reps, 0);

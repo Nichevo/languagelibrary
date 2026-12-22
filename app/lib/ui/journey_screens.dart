@@ -874,7 +874,13 @@ class RecapScreen extends StatelessWidget {
     // A finished week: offer to swap the week that started without a choice.
     // Otherwise: pick next week.
     final nextStart = finished && current != null ? current.start : DateTime(week.start.year, week.start.month, week.start.day + 7);
-    final options = weekOptions(lib, store, nextStart);
+    var options = weekOptions(lib, store, nextStart);
+    if (finished && current != null) {
+      // The week that has already started, then others to swap it for. (Planning
+      // again gives different ones, since its words and its turn are used now.)
+      final others = options.where((w) => w.title != current.title).take(2);
+      options = [if (!current.isRepeat) current, ...others];
+    }
     final picked = finished ? current : store.nextWeek;
     Widget stat(String label, String value, [String? note]) => Expanded(
           child: Card(
@@ -952,7 +958,9 @@ class RecapScreen extends StatelessWidget {
             Text(finished ? 'This week' : 'Pick next week', style: theme.textTheme.titleMedium),
             Text(
                 finished
-                    ? 'This week started with the first one below. Tap another to switch.'
+                    ? (current?.isRepeat ?? false)
+                        ? 'This week takes the same words again. Tap another to switch.'
+                        : 'This week started with the first one below. Tap another to switch.'
                     : options.isEmpty
                     ? ''
                     : 'If you don\'t pick, ${options.first.title} starts on Monday.',
@@ -994,9 +1002,13 @@ class RecapScreen extends StatelessWidget {
                 child: ListTile(
                   title: Text(w.title),
                   subtitle: Text('${pathNames[w.path]} · ${w.why}'),
-                  trailing: i == 0 ? const Chip(label: Text('Suggested'), visualDensity: VisualDensity.compact) : null,
+                  trailing: i == 0 && !(finished && current != null) ? const Chip(label: Text('Suggested'), visualDensity: VisualDensity.compact) : null,
                   onTap: () async {
-                    finished ? await store.startWeek(w) : await store.setNextWeek(w);
+                    if (!finished) {
+                      await store.setNextWeek(w);
+                    } else if (!identical(w, current)) {
+                      await store.startWeek(w);
+                    }
                     if (context.mounted) Navigator.pop(context);
                   },
                 ),
