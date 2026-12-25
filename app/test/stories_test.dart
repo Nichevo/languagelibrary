@@ -8,6 +8,7 @@ import 'package:language_library/data/library.dart';
 import 'package:language_library/data/stories.dart';
 import 'package:language_library/data/user_store.dart';
 import 'package:language_library/device/device.dart';
+import 'package:language_library/models/entry.dart';
 import 'package:language_library/ui/common.dart';
 import 'package:language_library/ui/reader_screen.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -52,7 +53,7 @@ void main() {
     expect(s.words.any((w) => w.name), isFalse);
   });
 
-  Future<UserStore> pump(WidgetTester tester, Widget home, {bool phone = true}) async {
+  Future<UserStore> pump(WidgetTester tester, Widget home, {bool phone = true, Speaker? speaker}) async {
     if (phone) {
       tester.view.physicalSize = const Size(1200, 2400);
       tester.view.devicePixelRatio = 3;
@@ -63,7 +64,7 @@ void main() {
     await tester.pumpWidget(AppScope(
       library: lib,
       store: store,
-      speaker: Speaker(lib),
+      speaker: speaker ?? Speaker(lib),
       device: NoDevice(),
       child: MaterialApp(home: home),
     ));
@@ -140,6 +141,21 @@ void main() {
     expect(prefs.getInt('read.speed'), 2);
   });
 
+  testWidgets('words on the story-finished sheet can be heard again', (tester) async {
+    final s = stories.stories.firstWhere((s) => s.id == '0007');
+    final speaker = _QuietSpeaker(lib);
+    await pump(tester, StoryReaderScreen(story: s, stories: stories), speaker: speaker);
+    await tester.tap(find.byIcon(Icons.play_arrow));
+    await tester.pump(const Duration(seconds: 10));
+    await tester.pumpAndSettle();
+    expect(find.text('Story finished'), findsOneWidget);
+    final hear = find.byIcon(Icons.volume_up);
+    expect(hear, findsWidgets);
+    await tester.tap(hear.first);
+    await tester.pumpAndSettle();
+    expect(speaker.played, hasLength(1));
+  });
+
   testWidgets('pinyin and English can be switched off', (tester) async {
     final s = stories.stories.firstWhere((s) => s.id == '0158');
     await pump(tester, StoryReaderScreen(story: s, stories: stories));
@@ -152,4 +168,20 @@ void main() {
     expect(find.text(english), findsNothing);
     expect(find.text('mǔjī'), findsNothing);
   });
+}
+
+/// A speaker that reads instantly and remembers what it was asked to play.
+class _QuietSpeaker extends Speaker {
+  _QuietSpeaker(super.library);
+
+  final played = <String>[];
+
+  @override
+  Future<void> speakTracked(String text, {double rate = 0.45, void Function(int start, int end)? onWord}) async {}
+
+  @override
+  Future<void> play(Entry e, {required bool female, bool slow = false}) async => played.add(e.id);
+
+  @override
+  Future<void> stop() async {}
 }
