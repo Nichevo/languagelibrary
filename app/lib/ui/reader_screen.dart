@@ -15,22 +15,36 @@ import 'wide.dart';
 /// pages side by side, like an open book.
 const _bookWidth = 700.0;
 
+/// Reading speeds. The rate is the phone voice's (0.5 is its normal pace);
+/// slower speeds also leave a longer gap between sentences.
+const _speeds = [
+  (label: 'Normal', rate: 0.45, pause: Duration(milliseconds: 300)),
+  (label: 'Slow', rate: 0.3, pause: Duration(milliseconds: 700)),
+  (label: 'Very slow', rate: 0.2, pause: Duration(milliseconds: 1100)),
+];
+
 /// Reading settings and finished stories, kept on this device.
 class _ReadPrefs {
-  static const _pinyin = 'read.pinyin', _english = 'read.english', _slow = 'read.slow', _done = 'read.finished';
+  static const _pinyin = 'read.pinyin', _english = 'read.english', _slow = 'read.slow', _speed = 'read.speed',
+      _done = 'read.finished';
 
   static Future<SharedPreferences> get _p => SharedPreferences.getInstance();
 
-  static Future<({bool pinyin, bool english, bool slow})> settings() async {
+  static Future<({bool pinyin, bool english, int speed})> settings() async {
     final p = await _p;
-    return (pinyin: p.getBool(_pinyin) ?? true, english: p.getBool(_english) ?? true, slow: p.getBool(_slow) ?? false);
+    return (
+      pinyin: p.getBool(_pinyin) ?? true,
+      english: p.getBool(_english) ?? true,
+      // The old on/off Slower switch becomes Slow.
+      speed: p.getInt(_speed) ?? ((p.getBool(_slow) ?? false) ? 1 : 0),
+    );
   }
 
-  static Future<void> save({required bool pinyin, required bool english, required bool slow}) async {
+  static Future<void> save({required bool pinyin, required bool english, required int speed}) async {
     final p = await _p;
     await p.setBool(_pinyin, pinyin);
     await p.setBool(_english, english);
-    await p.setBool(_slow, slow);
+    await p.setInt(_speed, speed);
   }
 
   static Future<Set<String>> finished() async => {...?(await _p).getStringList(_done)};
@@ -220,11 +234,11 @@ class _StoryReaderScreenState extends State<StoryReaderScreen> {
       for (var u = 0; u < widget.story.pages[p].length; u++)
         for (var s = 0; s < widget.story.pages[p][u].sentences.length; s++) (page: p, unit: u, sent: s),
   ];
-  final _pages = PageController();
-  bool _pinyin = true, _english = true, _slow = false;
+  late final List<GlobalKey> _paragraphKeys = [for (final _ in widget.story.pages) GlobalKey()];
+  bool _pinyin = true, _english = true;
+  int _speed = 0;
   bool _playing = false, _started = false;
-  int _pos = 0, _word = -1, _gen = 0, _spread = 0;
-  bool _twoUp = false;
+  int _pos = 0, _word = -1, _gen = 0;
   final Set<String> _tapped = {};
   late Speaker _speaker;
 
@@ -242,7 +256,7 @@ class _StoryReaderScreenState extends State<StoryReaderScreen> {
       setState(() {
         _pinyin = s.pinyin;
         _english = s.english;
-        _slow = s.slow;
+        _speed = s.speed.clamp(0, _speeds.length - 1);
       });
     });
   }
@@ -251,19 +265,20 @@ class _StoryReaderScreenState extends State<StoryReaderScreen> {
   void dispose() {
     _gen++;
     if (_playing) _speaker.stop();
-    _pages.dispose();
     super.dispose();
   }
 
-  void _saveSettings() => _ReadPrefs.save(pinyin: _pinyin, english: _english, slow: _slow);
+  void _saveSettings() => _ReadPrefs.save(pinyin: _pinyin, english: _english, speed: _speed);
 
-  int _spreadOf(int page) => _twoUp ? page ~/ 2 : page;
-
+  /// Keep the paragraph being read in view as the reading moves on.
   void _showPage(int page) {
-    final target = _spreadOf(page);
-    if (target != _spread && _pages.hasClients) {
-      _pages.animateToPage(target, duration: const Duration(milliseconds: 350), curve: Curves.easeOut);
-    }
+    final target = _paragraphKeys[page].currentContext;
+    if (target == null) return;
+    Scrollable.ensureVisible(target,
+        alignment: 0.15,
+        alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
+        duration: const Duration(milliseconds: 350),
+        curve: Curves.easeOut);
   }
 
   Future<void> _play() async {
@@ -287,7 +302,7 @@ class _StoryReaderScreenState extends State<StoryReaderScreen> {
       setState(() => _word = -1);
       await speaker.speakTracked(
         sentence.map((w) => w.text).join(),
-        slow: _slow,
+        rate: _speeds[_speed].rate,
         onWord: (start, _) {
           if (!mounted || gen != _gen) return;
           var i = 0;
@@ -298,7 +313,7 @@ class _StoryReaderScreenState extends State<StoryReaderScreen> {
         },
       );
       if (!mounted || gen != _gen) return;
-      await Future<void>.delayed(const Duration(milliseconds: 250));
+      await Future<void>.delayed(_speeds[_speed].pause);
       if (!mounted || gen != _gen) return;
       setState(() => _pos++);
     }
@@ -410,11 +425,12 @@ class _StoryReaderScreenState extends State<StoryReaderScreen> {
                 _saveSettings();
               },
             ),
-            FilterChip(
-              label: const Text('Slower'),
-              selected: _slow,
-              onSelected: (v) {
-                setState(() => _slow = v);
+            ActionChip(
+              avatar: const Icon(Icons.speed, size: 18),
+              label: Text('Speed: ${_speeds[_speed].label}'),
+              tooltip: 'Tap to change how fast it reads',
+              onPressed: () {
+                setState(() => _speed = (_speed + 1) % _speeds.length);
                 _saveSettings();
               },
             ),
@@ -422,29 +438,22 @@ class _StoryReaderScreenState extends State<StoryReaderScreen> {
         ),
         Expanded(
           child: LayoutBuilder(builder: (context, box) {
-            final twoUp = box.maxWidth >= _bookWidth;
-            if (twoUp != _twoUp) {
-              // Keep the same page in view when the phone is folded or unfolded.
-              final page = _twoUp ? _spread * 2 : _spread;
-              _twoUp = twoUp;
-              _spread = _spreadOf(page);
-              WidgetsBinding.instance.addPostFrameCallback((_) {
-                if (_pages.hasClients) _pages.jumpToPage(_spread);
-              });
-            }
-            final count = twoUp ? (story.pages.length + 1) ~/ 2 : story.pages.length;
-            return PageView.builder(
-              controller: _pages,
-              itemCount: count,
-              onPageChanged: (i) => setState(() => _spread = i),
-              itemBuilder: (context, i) {
-                if (!twoUp) return _page(i, at, theme);
-                return Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                  Expanded(child: _page(i * 2, at, theme)),
-                  VerticalDivider(width: 1, color: theme.colorScheme.outlineVariant),
-                  Expanded(child: i * 2 + 1 < story.pages.length ? _page(i * 2 + 1, at, theme) : const SizedBox()),
-                ]);
-              },
+            final big = box.maxWidth >= _bookWidth;
+            // The whole story on one scrolling page: picture-book pages are
+            // often one sentence each, so each becomes a numbered paragraph.
+            return SingleChildScrollView(
+              padding: EdgeInsets.fromLTRB(big ? 32 : 18, 12, big ? 32 : 18, 32),
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 860),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text(story.titleEnglish, style: theme.textTheme.titleMedium),
+                    Text(story.credit, style: theme.textTheme.bodySmall),
+                    const SizedBox(height: 16),
+                    for (var p = 0; p < story.pages.length; p++) _page(p, at, theme, big: big),
+                  ]),
+                ),
+              ),
             );
           }),
         ),
@@ -455,9 +464,7 @@ class _StoryReaderScreenState extends State<StoryReaderScreen> {
 
   Widget _controls(ThemeData theme) {
     final pages = widget.story.pages.length;
-    final shown = _twoUp
-        ? 'Pages ${_spread * 2 + 1}${_spread * 2 + 2 <= pages ? '–${_spread * 2 + 2}' : ''} of $pages'
-        : 'Page ${_spread + 1} of $pages';
+    final shown = '¶ ${_order[_pos.clamp(0, _order.length - 1)].page + 1} of $pages';
     return SafeArea(
       top: false,
       child: Padding(
@@ -483,7 +490,7 @@ class _StoryReaderScreenState extends State<StoryReaderScreen> {
     );
   }
 
-  Widget _page(int p, _Pos at, ThemeData theme) {
+  Widget _page(int p, _Pos at, ThemeData theme, {required bool big}) {
     final story = widget.story;
     final scope = AppScope.of(context);
     final have = yourWords(scope.library, scope.store);
@@ -491,15 +498,10 @@ class _StoryReaderScreenState extends State<StoryReaderScreen> {
     // fresh start every word would be marked.
     final mark = have.length >= 20;
     final shade = theme.colorScheme.primaryContainer.withValues(alpha: 0.45);
-    final big = MediaQuery.sizeOf(context).width >= _bookWidth;
-    return ListView(
-      padding: EdgeInsets.fromLTRB(big ? 28 : 18, 12, big ? 28 : 18, 24),
+    return Column(
+      key: _paragraphKeys[p],
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        if (p == 0) ...[
-          Text(story.titleEnglish, style: theme.textTheme.titleMedium),
-          Text(story.credit, style: theme.textTheme.bodySmall),
-          const SizedBox(height: 12),
-        ],
         Text('¶ ${p + 1}', style: theme.textTheme.labelMedium?.copyWith(color: theme.colorScheme.primary)),
         const SizedBox(height: 4),
         for (var u = 0; u < story.pages[p].length; u++)
