@@ -45,6 +45,23 @@ class Speaker {
     await tts.speak(text);
   }
 
+  /// Read a sentence with the phone's voice and wait until it is done, calling
+  /// [onWord] with the character range of each word as the voice reaches it
+  /// (where the phone's voice reports that; some only report the end).
+  Future<void> speakTracked(String text, {bool slow = false, void Function(int start, int end)? onWord}) async {
+    await _player.stop();
+    final tts = _tts ??= FlutterTts();
+    await tts.setLanguage('zh-CN');
+    await tts.setSpeechRate(slow ? 0.34 : 0.45);
+    await tts.awaitSpeakCompletion(true);
+    tts.setProgressHandler((_, start, end, _) => onWord?.call(start, end));
+    try {
+      await tts.speak(text);
+    } finally {
+      tts.setProgressHandler((_, _, _, _) {});
+    }
+  }
+
   /// Stops whatever is playing.
   Future<void> stop() async {
     await _player.stop();
