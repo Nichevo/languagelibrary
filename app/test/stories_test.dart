@@ -81,7 +81,7 @@ void main() {
     await tester.tap(find.text(first.titleText));
     await tester.pumpAndSettle();
     expect(find.byIcon(Icons.play_arrow), findsOneWidget);
-    expect(find.text('Page 1 of ${first.pages.length}'), findsOneWidget);
+    expect(find.text('¶ 1 of ${first.pages.length}'), findsOneWidget);
   });
 
   testWidgets('tapping a word shows its meaning and adds it to your words', (tester) async {
@@ -108,15 +108,36 @@ void main() {
     expect(find.text('Add to my words'), findsNothing);
   });
 
-  testWidgets('a wide screen shows two pages side by side', (tester) async {
+  testWidgets('the whole story is on one scrolling page', (tester) async {
+    final s = stories.stories.firstWhere((s) => s.id == '0007');
+    await pump(tester, StoryReaderScreen(story: s, stories: stories));
+    for (var p = 1; p <= s.pages.length; p++) {
+      expect(find.text('¶ $p'), findsOneWidget);
+    }
+    expect(find.byType(PageView), findsNothing);
+  });
+
+  testWidgets('a wide screen shows the story in one centred column', (tester) async {
     tester.view.physicalSize = const Size(1800, 2100);
     tester.view.devicePixelRatio = 2;
     addTearDown(tester.view.reset);
     final s = stories.stories.firstWhere((s) => s.id == '0158');
     await pump(tester, StoryReaderScreen(story: s, stories: stories), phone: false);
-    expect(find.text('Pages 1–2 of ${s.pages.length}'), findsOneWidget);
     expect(find.text('¶ 1'), findsOneWidget);
-    expect(find.text('¶ 2'), findsOneWidget);
+    expect(find.text('¶ ${s.pages.length}'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('the speed button steps through three speeds and is remembered', (tester) async {
+    final s = stories.stories.firstWhere((s) => s.id == '0158');
+    await pump(tester, StoryReaderScreen(story: s, stories: stories));
+    await tester.tap(find.text('Speed: Normal'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Speed: Slow'));
+    await tester.pumpAndSettle();
+    expect(find.text('Speed: Very slow'), findsOneWidget);
+    final prefs = await SharedPreferences.getInstance();
+    expect(prefs.getInt('read.speed'), 2);
   });
 
   testWidgets('pinyin and English can be switched off', (tester) async {
