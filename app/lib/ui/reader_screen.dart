@@ -694,6 +694,9 @@ class _FinishedSheet extends StatelessWidget {
                 if (scope.library.byId[w.entryId] case final e?)
                   ListTile(
                     contentPadding: EdgeInsets.zero,
+                    // Tap the word (or the speaker) to hear it again.
+                    onTap: () => scope.speaker.play(e, female: scope.store.femaleVoice, slow: scope.store.slowAudio),
+                    leading: Icon(Icons.volume_up, semanticLabel: 'Hear ${e.simplified}', color: theme.colorScheme.primary),
                     title: Text('${e.simplified}  ${e.pinyin}'),
                     subtitle: Text(e.gloss, maxLines: 1, overflow: TextOverflow.ellipsis),
                     trailing: IconButton(
