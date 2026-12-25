@@ -4,6 +4,7 @@ import 'common.dart';
 import 'families_screen.dart';
 import 'parts_screen.dart';
 import 'patterns_screen.dart';
+import 'reader_screen.dart';
 import 'scales_screen.dart';
 import 'settings_screen.dart';
 import 'sounds_screen.dart';
@@ -46,6 +47,16 @@ class LearnScreen extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.fromLTRB(4, 4, 4, 8),
             child: Text('Ways to see how words fit together.', style: theme.textTheme.bodyMedium),
+          ),
+          Card(
+            margin: const EdgeInsets.only(bottom: 8),
+            child: ListTile(
+              leading: Icon(Icons.auto_stories_outlined, color: theme.colorScheme.primary),
+              title: const Text('Read along'),
+              subtitle: const Text('Stories read to you, with pinyin and English'),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const StoryShelfScreen())),
+            ),
           ),
           for (final s in learnSections)
             Card(

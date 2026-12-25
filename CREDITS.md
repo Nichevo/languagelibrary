@@ -82,6 +82,16 @@ and the Unicode data under the Unicode License v3.
   simplified and traditional versions agree and every word passes the same
   pinyin check as the Tatoeba sentences. Which lines answer which, and which reply
   is the wrong one, are ours and are checked in English before use.
+- [African Storybook](https://africanstorybook.org) stories in Mandarin from the
+  [Global African Storybook Project](https://github.com/global-asp/global-asp)
+  (Storybooks Canada, Global Storybooks), with the English originals from
+  [asp-source](https://github.com/global-asp/asp-source). Each story keeps its own
+  licence, CC BY or CC BY-NC (3.0 or 4.0), listed with its writer, illustrator and
+  translator in `tools/sources/stories/index.tsv` and on the story in the app. They
+  are the stories in Learn > Read along. `tools/fetch_stories.py` copies the text by
+  machine; `tools/stories.py` splits it into words with CC-CEDICT and the app's word
+  list, picks readings of words like 只 and 长 by rule or with pypinyin (MIT), and
+  pairs each sentence with its English where the page allows (`tools/stories_report.md`).
 - Character families are worked out by the app: every library entry that uses
   the character. Nothing is added by hand.
 - Character parts (`tools/char_parts.py`): the part names are Unicode's official

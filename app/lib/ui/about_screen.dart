@@ -40,6 +40,15 @@ class AboutScreen extends StatelessWidget {
           'in English before it went in.',
     ),
     (
+      'African Storybook and Global Storybooks',
+      'Each story keeps its own licence: CC BY or CC BY-NC (3.0 or 4.0)',
+      'https://storybookscanada.ca',
+      'The stories in Learn > Read along. Stories from the African Storybook (africanstorybook.org), '
+          'in Mandarin by the Global African Storybook Project; each story lists its writer, illustrator, '
+          'translator and licence. The words, their pinyin and the English under each sentence were '
+          'lined up by this app\'s build, by machine.',
+    ),
+    (
       'WordNet',
       'Copyright Princeton University, WordNet licence',
       'https://wordnet.princeton.edu/',
